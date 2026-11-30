@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.96.1: 2026-11-30
+
+The diagrams can count to nine now.
+
+### Improved Skills
+
+- **`/flagrare:implementation-review` and `/flagrare:wrap-up` show nine checks in their flow diagrams**: the text already ran nine checks since 1.96.0, but the flow diagrams still said seven parallel subagents.
+
 ## 1.96.0: 2026-11-30
 
 The team flow asks the two questions the solo flow just learned.
