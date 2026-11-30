@@ -3,7 +3,7 @@
 - **Slug:** `2026-11-30-lightweight-design-before-code`
 - **Date:** 2026-11-30
 - **Status:** complete
-- **Triggered by:** Yuri: the team workflow (TDD, tech gate, tickets) does the technical discovery before implementation starts, but nothing in this repo gives a solo developer, a freelancer or a take-home candidate a lighter version of it.
+- **Triggered by:** Yuri: the team workflow (design doc, design review, tickets) does the technical discovery before implementation starts, but nothing in this repo gives a solo developer, a freelancer or a take-home candidate a lighter version of it.
 - **Informed:** [`docs/plans/2026-11-30-one-for-all-skill.md`](../plans/2026-11-30-one-for-all-skill.md) (sketch of `/flagrare:one-for-all`) and [`one-for-all`](../../plugins/flagrare/skills/one-for-all/SKILL.md).
 
 ## Question
@@ -86,7 +86,7 @@ What do people actually use today to do the design step before an agent writes c
 - **Published:** ongoing (last push 2026-11-26)
 - **Accessed:** 2026-11-30
 - **Relevance:** high
-- **What this contributed:** The judgment a tech gate applies, without the document: classify on clarity, risk, reversibility and reach; clear the fog with evidence before asking (17); split open questions into "costly to reverse, decide now" and "cheap, decide while building" (18); a readiness gate (19); a decision record only when a choice is hard to reverse, surprising and a real trade-off (20). Its review catalog adds spec self-review (50) and an adversarial architecture critic (51), which can stand in for the reviewers a solo developer lacks.
+- **What this contributed:** The judgment a design review applies, without the document: classify on clarity, risk, reversibility and reach; clear the fog with evidence before asking (17); split open questions into "costly to reverse, decide now" and "cheap, decide while building" (18); a readiness gate (19); a decision record only when a choice is hard to reverse, surprising and a real trade-off (20). Its review catalog adds spec self-review (50) and an adversarial architecture critic (51), which can stand in for the reviewers a solo developer lacks.
 
 ### [Introducing Example Mapping](https://cucumber.io/blog/bdd/example-mapping-introduction/)
 - **Authors / Org:** Matt Wynne (Cucumber)
@@ -177,7 +177,7 @@ What a lightweight design skill can take from each:
 - **Size the doc to the work** (brainstorming, planning 10): one page for a take-home, more only when risk or reach calls for it.
 - **Approaches with a pick** (brainstorming, Design It Twice): two or three options and why one won. For an interview this is the part the reviewer reads.
 - **Testing decisions and seams** (to-spec): tests at the highest seam, in the doc before code.
-- **A stand-in for the review** (deliberate-engineering 50, 51): a fresh-context critic attacks the spec and the architecture before code. A solo developer has no tech gate; this is the gap the team workflow covers and nothing in the light tools does.
+- **A stand-in for the review** (deliberate-engineering 50, 51): a fresh-context critic attacks the spec and the architecture before code. A solo developer has no design review; this is the gap the team workflow covers and nothing in the light tools does.
 - **Decision records only when they earn it** (planning 20): keeps the doc short.
 
 **An ATDD-native alternative to lenses.** Where the next step is acceptance tests, [Example Mapping](#introducing-example-mapping) is the closer fit: rules become the acceptance criteria, examples become the acceptance tests, and open questions are explicit and counted, so the map says when the work is ready and when it is too big. Lenses ask the agent to imagine risks by category; examples force concrete cases, which is where the unpredicted scenarios show up. For a solo developer the agent plays the other two roles of the "three amigos" (product and tester), and the costly-to-reverse rule above decides which questions go to the human.

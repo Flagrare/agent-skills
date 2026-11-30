@@ -32,7 +32,7 @@ Three facts change the rest, so the skill finds them before anything else. It re
    - **Main flow in 3 to 9 steps, then every condition per step the system can detect and must handle** (Cockburn). On every step that writes data, two fixed questions: *who else reads or writes this?* (search the code, every repo in reach) and *what am I assuming about the existing data?* (check it with a query when data is reachable; otherwise list it under Assumptions).
    - **Rabbit holes** (Shape Up): a step that needs work nobody has done before, or a design nobody has found yet. Each one gets a decision, a timeboxed spike, or a no-go.
 3. **One round of decisions** (grilling, capped). Only decisions that are costly to reverse, at most 4, in one `AskUserQuestion` call, each with the recommended option first, worded so accepting it is one click. A second round only when an answer opens another costly decision. Everything else is written as a default with its reason. For the single biggest decision, optionally three subagents design it under opposing constraints and the skill picks one (Design It Twice).
-4. **Tech-gate stand-in.** A fresh agent gets only the problem, the language and the boundary, walks the flow on its own and lists its conditions. Conditions it found that the draft didn't go to triage. This is an independent second walk, not a lens.
+4. **Design-review stand-in.** A fresh agent gets only the problem, the language and the boundary, walks the flow on its own and lists its conditions. Conditions it found that the draft didn't go to triage. This is an independent second walk, not a lens.
 5. **Triage every condition** into exactly one of: an acceptance-test candidate (at most 5 in total, the main flow included, to fit `atdd-plan`'s 3 to 5), a "must also hold" line (covered by a lower-level test), a decision, or a no-go.
 6. **Hand off.** Save the doc to the repo (the project's decisions or plans folder, else `docs/one-for-all/<date>-<slug>.md`) so `/flagrare:implementation-review` can find it, then invoke `/flagrare:atdd-plan` with the brief.
 
@@ -78,6 +78,10 @@ Each runs the skill on a prompt and checks the brief it hands off.
 4. **Question cap.** A request with eight open choices, two of them costly to reverse. The skill asks only those two, and the rest appear as defaults with reasons.
 
 Tests 2 and 3 are the two scenarios a team review caught and planning didn't. If the skill doesn't pass them, the two fixed questions on writing steps need rework before release.
+
+## Eval results (2026-11-30, one run each)
+
+All four passed: 4, 1+4, 1+2 and 1+3 questions (the "why" plus at most 4); the second walk added 4 to 8 conditions in every run and caught a contradiction in one draft. The reach eval replayed the trigger in SQLite and added a check-and-backfill for prices already lost, which an `atdd-plan`-only baseline missed. The baseline did catch both seeded misses in these small fixtures: a four-file repo puts the trigger and the data in plain sight, so these two evals need larger, noisier fixtures before they can show the step walk beats plain planning.
 
 ## Before release
 

@@ -1,6 +1,6 @@
 ---
 name: one-for-all
-description: "The design step a team gets from a design doc and its review, for a developer working alone: a solo project, a freelance job, a take-home or interview exercise. Before any plan or code it settles the time budget and the no-gos, names the domain terms, the system boundary and the rules that must always hold, walks the main flow step by step and lists what can fail at each step, asks at most four questions (only the decisions that are costly to reverse, each with a recommended answer), has a fresh agent walk the flow on its own as a stand-in for the design review, then hands /flagrare:atdd-plan the same brief /flagrare:intake does. One For All: Agile Waterfall For One, a team's design process handed down to one developer. Use when the user says 'one for all', 'all for one', 'design this first', 'shape this', 'before I start coding', 'take-home', 'interview exercise', 'freelance project', 'client project', 'I'm working on this alone', or starts non-trivial work with no ticket, design doc or reviewer. Not for work that already has a ticket (/flagrare:work-prep) or a multi-week design doc (/flagrare:tdd-writer)."
+description: "The design step a team gets from a design doc and its review, for a developer working alone: a solo project, a freelance job, a take-home or interview exercise. It drafts one short document (budget, no-gos, domain terms, boundary, the main flow and what fails at each step), asks at most four costly-to-reverse questions, has a fresh agent walk the flow as the reviewer, then hands /flagrare:atdd-plan an intake-shaped brief. One For All: Agile Waterfall For One. Use when the user says 'one for all', 'all for one', 'design this first', 'before I start coding', 'take-home', 'interview exercise', 'freelance project', 'client project', 'I'm working on this alone', or starts non-trivial work with no ticket, design doc or reviewer. Not for work that already has a ticket (/flagrare:work-prep) or a multi-week design doc (/flagrare:tdd-writer)."
 ---
 
 # One For All
@@ -37,7 +37,7 @@ These change everything after them. Answer each from the repo and the request fi
 | Input | How it changes the rest |
 |---|---|
 | **Existing code, or an empty repo** | With code, Step 2's reach and data questions run against it. In an empty repo they become a written Assumptions list, and the first acceptance test is a walking skeleton: the thinnest slice that runs end to end. |
-| **Who reads the document: you, a client, an interviewer** | You: one page, kept in the repo. A client: the problem, budget and no-gos are written as the agreement, in their words. An interviewer: the decisions and assumptions are written as "why I built it this way", ready to paste into the README. |
+| **Who reads the document: you, a client, an interviewer** (unknown: assume you) | You: one page, kept in the repo. A client: the problem, budget and no-gos are written as the agreement, in their words. An interviewer: the decisions and assumptions are written as "why I built it this way", ready to paste into the README. |
 | **The time budget: given, or set by the user** | It sets the depth of everything else. A 4-hour take-home gets one page and a handful of conditions. A two-week freelance job gets a full walk. When nobody gave a budget, propose one from the request and state it as a default. |
 
 ## Step 1: Read before asking
@@ -80,7 +80,7 @@ Record each decision in the document: the options, the pick and why it won. Only
 
 ## Step 4: A second, independent walk
 
-A developer working alone has nobody to say "what about this case?". A fresh agent stands in.
+A developer working alone has nobody to say "what about this case?". A fresh agent stands in. It only needs the Problem, Language and Boundary sections, so start it in the background as soon as those three are written, and its findings can still shape the Step 3 questions.
 
 Dispatch one subagent with **only** the Problem, Language and Boundary sections, and the repository path. Do not give it your walk, your conditions or what you suspect is missing: an agent handed your hypothesis confirms it. Its brief:
 
@@ -93,7 +93,7 @@ Compare its conditions with yours. Every condition it found that your walk didn'
 Every condition from the walk and the second walk lands in exactly one place:
 
 - **Acceptance-test candidate**: at most 5 in total, counting the main flow. Pick the ones a user or client would notice: the main flow, the failures that lose data or money, and the cross-reader cases from Step 2. `/flagrare:atdd-plan` writes 3 to 5 acceptance tests, so more than 5 candidates means the plan drops some at random.
-- **Must also hold**: a one-line rule that still needs a test, usually a smaller one. These go to the plan as context, not as acceptance tests.
+- **Must also hold**: a one-line rule that still needs a test, usually a smaller one. These go to the plan as context, not as acceptance tests. Keep them to what the budget can test: about 8 for a day or less. Past that, the rest become defaults in the document, or no-gos; a brief with twenty rules has turned back into a spec.
 - **Decision**: the condition is really a choice (retry or fail, block or warn). It goes to Step 3 if costly, or becomes a default.
 - **No-go**: deliberately not handled, with the reason.
 

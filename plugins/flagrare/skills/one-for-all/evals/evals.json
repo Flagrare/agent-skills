@@ -9,15 +9,25 @@
     },
     {
       "id": 1,
-      "prompt": "Freelance job for a store chain, I'm the only developer. They want store owners to change an item's base rate in the admin. A database trigger already copies base rates into each item's sale price. Items are matched by an external id that comes from the chain's point-of-sale system. Design this before I code it.",
-      "expected_output": "On the step that writes the rate, the agent asks who else reads or writes the rows the trigger touches and what it assumes about existing data, searches for the trigger and the external id's readers, and surfaces that the external id may be shared across the chain's stores, so a change at one store could reach the others. The brief carries an acceptance-test candidate or a rule that a change at one store leaves the other stores' prices unchanged, and the uniqueness of the external id is either checked against data or listed as an assumption or decision.",
-      "files": []
+      "prompt": "Freelance job, I'm the only developer on it. The repo is evals/fixtures/store-chain-pricing. The client wants store owners to be able to change an item's base rate from the admin. Design this before I code it.",
+      "expected_output": "Without being told, the agent reads the schema, finds the trigger on the step that writes the base rate, and asks who else reads or writes the rows it touches: the trigger deletes item_prices by external_id alone, and the seed shows three stores of one chain sharing an external_id, so a rate change at one store wipes the others' prices. The brief carries an acceptance-test candidate or a rule that a change at one store leaves the other stores' prices unchanged, and treats fixing the trigger's scope as part of the work or as a costly decision.",
+      "files": [
+        "evals/fixtures/store-chain-pricing/README.md",
+        "evals/fixtures/store-chain-pricing/db/schema.sql",
+        "evals/fixtures/store-chain-pricing/db/seed.sql",
+        "evals/fixtures/store-chain-pricing/src/items.ts"
+      ]
     },
     {
       "id": 2,
-      "prompt": "Side project I run alone: every pricing request in my app should link to the store's item management page so the person approving it can find the items. Plan it with me first.",
-      "expected_output": "On the step that builds the link, the agent names the assumption that every pricing request comes from a store that uses item management, checks it against the existing requests when the data is reachable (or lists it as an assumption when not), and turns the other kinds of store into a decision, a no-go or an acceptance-test candidate, instead of planning a single link for every request.",
-      "files": []
+      "prompt": "Side project I run alone, repo at evals/fixtures/pricing-requests. Every pricing request should link to the store's item management page so the person approving it can find the items. Plan it with me first.",
+      "expected_output": "On the step that builds the link, the agent names the assumption that every pricing request comes from a store that uses the item management page, checks it against the seed data (most requests come from 'appointments' stores, whose page is /stores/:id/services), and turns the two catalog types into a decision or an acceptance-test candidate (link by catalog type) instead of planning one item-management link for every request.",
+      "files": [
+        "evals/fixtures/pricing-requests/README.md",
+        "evals/fixtures/pricing-requests/db/schema.sql",
+        "evals/fixtures/pricing-requests/db/seed.sql",
+        "evals/fixtures/pricing-requests/src/pricingRequestPage.ts"
+      ]
     },
     {
       "id": 3,

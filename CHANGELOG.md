@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.95.0: 2026-11-30
+
+A team of one gets the design review too.
+
+### New Skills
+
+- **`/flagrare:one-for-all`, the design step for a developer working alone**: on a team, a design doc and its review settle the costly decisions and catch the scenario nobody predicted before anyone plans the code. A solo project, a freelance job or a take-home has none of that, so `/flagrare:atdd-plan` planned on top of decisions nobody made. This skill reads first, drafts one short document in one pass (the time budget and no-gos, 5 to 10 domain terms, the system boundary, the rules that must always hold, and the main flow walked step by step with what can fail at each step), and asks every step that writes data who else reads it and what it assumes about the data already there. It asks at most four questions, only about decisions that are costly to reverse, each with a recommended answer, and writes everything else as a default with its reason. A fresh agent walks the same flow on its own as the reviewer, every condition becomes an acceptance-test candidate (five at most), a rule, a decision or a no-go, and the result goes to `/flagrare:atdd-plan` in `/flagrare:intake`'s brief shape. It is not a spec: the tests are the spec, and the document keeps the decisions and assumptions a client or an interviewer reads. One For All, Agile Waterfall For One: it inherits its powers from Matt Pocock's grilling, superpowers' brainstorming, Shape Up, Cockburn's use cases and the light end of Domain-Driven Design. Field-tested the hard way: a price change at one store of a chain deleted the price at every other store sharing the item id, and a link was built for one kind of store when most requests came from another. In its evals, the skill replays both and finds them, plus the prices the bug may have already deleted.
+
+### Improved Skills
+
+- **`/flagrare:codebase-explore` handles an empty repo**: it says so in one line and stops, and the caller starts from a walking skeleton.
+- **`/flagrare:implementation-review` finds an one-for-all document** as the plan to check the work against.
+
 ## 1.94.0: 2026-11-28
 
 The editor stops waiting for the last draft and starts checking every edit.
