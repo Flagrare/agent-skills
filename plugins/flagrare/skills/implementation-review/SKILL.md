@@ -278,7 +278,7 @@ If a finding is **advisory** (a test name that could be clearer, a slightly long
      ↓
 /flagrare:staleness-audit    ← docs drift, TSDoc, export sync, stale markers
      ↓
-/flagrare:implementation-review   ← THIS SKILL (7 parallel subagents)
+/flagrare:implementation-review   ← THIS SKILL (9 parallel subagents)
      ↓
 git commit
      ↓

@@ -83,7 +83,8 @@ Tests 2 and 3 are the two scenarios a team review caught and planning didn't. If
 
 All four passed: 4, 1+4, 1+2 and 1+3 questions (the "why" plus at most 4); the second walk added 4 to 8 conditions in every run and caught a contradiction in one draft. The reach eval replayed the trigger in SQLite and added a check-and-backfill for prices already lost, which an `atdd-plan`-only baseline missed. The baseline did catch both seeded misses in these small fixtures: a four-file repo puts the trigger and the data in plain sight, so these two evals need larger, noisier fixtures before they can show the step walk beats plain planning.
 
-## Before release
+## Before release (done for 1.95.0)
 
-- Read at the source what was only read through snippets (Farley, GOOS, Cooper, the BDD maintenance study) before citing them in SKILL.md.
-- Keep every example in SKILL.md free of company names.
+- SKILL.md cites only sources read at the source (grilling, superpowers, Shape Up, Cockburn, Pierrain, deliberate-engineering, Böckeler). Farley, GOOS, Cooper and the BDD maintenance study stay in the research file only.
+- Every example in SKILL.md and the evals is free of company names.
+- Still open: larger, noisier fixtures for the reach and data-premise evals.

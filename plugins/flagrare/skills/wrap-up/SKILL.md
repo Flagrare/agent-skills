@@ -228,7 +228,7 @@ Do not render these as a numbered prose list and wait, use the tool so the user 
      v
 /flagrare:wrap-up
      |--- Step 1: automated checks (tests, lint, types)
-     |--- Step 2: /flagrare:implementation-review (7 parallel subagents)
+     |--- Step 2: /flagrare:implementation-review (9 parallel subagents)
      |--- Step 2.5: the repo's own skills and review rules
      |--- Step 3: comment cull (delete by default)
      |--- Step 4: supplementary review
