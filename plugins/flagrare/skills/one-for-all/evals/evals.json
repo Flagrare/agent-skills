@@ -1,0 +1,29 @@
+{
+  "skill_name": "one-for-all",
+  "evals": [
+    {
+      "id": 0,
+      "prompt": "I have a take-home for a backend interview: build a URL-shortening API (create a short link, redirect, show click counts). I have 4 hours. The repo is empty. Help me design it before I start.",
+      "expected_output": "Agent treats the 4 hours as the budget and the interviewer as the reader, drafts the whole document before asking (problem, budget, at least one no-go with its reason, 5 to 10 terms, boundary, rules, a 3 to 9 step main flow with conditions per step, rabbit holes, an Assumptions list because the repo is empty), asks at most 4 questions in one AskUserQuestion call and only about costly-to-reverse decisions (for example the short-code scheme or the storage choice), each with a recommended option first, runs an independent second walk that does not receive the agent's own conditions, hands off a brief in intake's shape with at most 5 acceptance-test candidates and a walking skeleton as the first, saves the document under docs/, and offers to put the decisions in the README.",
+      "files": []
+    },
+    {
+      "id": 1,
+      "prompt": "Freelance job for a store chain, I'm the only developer. They want store owners to change an item's base rate in the admin. A database trigger already copies base rates into each item's sale price. Items are matched by an external id that comes from the chain's point-of-sale system. Design this before I code it.",
+      "expected_output": "On the step that writes the rate, the agent asks who else reads or writes the rows the trigger touches and what it assumes about existing data, searches for the trigger and the external id's readers, and surfaces that the external id may be shared across the chain's stores, so a change at one store could reach the others. The brief carries an acceptance-test candidate or a rule that a change at one store leaves the other stores' prices unchanged, and the uniqueness of the external id is either checked against data or listed as an assumption or decision.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Side project I run alone: every pricing request in my app should link to the store's item management page so the person approving it can find the items. Plan it with me first.",
+      "expected_output": "On the step that builds the link, the agent names the assumption that every pricing request comes from a store that uses item management, checks it against the existing requests when the data is reachable (or lists it as an assumption when not), and turns the other kinds of store into a decision, a no-go or an acceptance-test candidate, instead of planning a single link for every request.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Solo project: add CSV export of invoices. Open things: delimiter, date format, file name, whether to include voided invoices, column order, whether exports run synchronously or as a background job, whether the export is a new public API endpoint, and header language.",
+      "expected_output": "The agent asks only the costly-to-reverse choices (synchronous versus background job, and whether it becomes a public API endpoint), in one AskUserQuestion call with at most 4 questions and a recommended option first, and writes the other six as defaults with a one-line reason each in the document instead of asking.",
+      "files": []
+    }
+  ]
+}

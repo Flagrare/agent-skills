@@ -24,7 +24,7 @@ Before spawning subagents, collect in the main agent:
 - The **active plan**: look in this order:
   1. Session context: did `/flagrare:atdd-plan` run earlier in this conversation? Use that output.
   2. `~/.claude/plans/*.md`, the most recently modified file, if the directory exists.
-  3. The project's decision log (`docs/decisions/`, `docs/adr/`, RFCs, or equivalent), the foundational decision is always the mission/scope anchor.
+  3. The project's decision log (`docs/decisions/`, `docs/adr/`, `docs/one-for-all/`, RFCs, or equivalent), the foundational decision is always the mission/scope anchor.
   4. README roadmap, checked/unchecked items define what is in scope.
 - Full content of test files touched or related to the staged changes.
 - Full content of non-test source files in the staged diff.

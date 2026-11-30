@@ -20,9 +20,11 @@ Return raw exploration findings for a planned change. No plan, no tests, no impl
 ## Inputs
 
 Receive one of:
-- A context brief (from `/flagrare:intake`)
+- A context brief (from `/flagrare:intake` or `/flagrare:one-for-all`)
 - A ticket summary describing what will be built
 - A plain-text description of the change
+
+**Empty repo.** If the repository has no source files yet (a new project, a take-home), there is nothing to map: return `Empty repo: no conventions, utilities or prior attempts to report.` and stop. The caller plans from its brief, and the first acceptance test is a walking skeleton.
 
 ---
 
