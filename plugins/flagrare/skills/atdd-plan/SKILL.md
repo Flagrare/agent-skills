@@ -1,6 +1,6 @@
 ---
 name: atdd-plan
-description: "Produce an ATDD-first implementation plan in Claude Code's native plan mode, with named design patterns called out where they earn their keep. The skill enters plan mode automatically (via the EnterPlanMode tool), runs /flagrare:codebase-explore to ground the plan in the actual codebase, then produces a plan-mode plan that MUST include all three: (1) 3-5 acceptance tests in plain English defining 'done' before any implementation, written behavior-first against the public API only; (2) any non-trivial structural decisions named as design patterns with a one-line rationale; and (3) the cheap SOLID and Clean Code wins in the code it extends (a rule kept in two places by hand, parallel maps, a sibling that does it better), planned inline instead of copying the local pattern's weakness. Plan mode's native approve/edit/reject button UI is the close, ExitPlanMode is how the skill ends. Use whenever the user wants to plan a feature, fix, or refactor, 'how should we implement X', 'plan this', 'let's design X', 'where do we start on Y'. Tests follow Kent Dodds Testing Trophy: behavior over implementation, integration-heavy, public-API-only, refactor-proof. The skill stops at the plan; it does not write implementation code."
+description: "Produce an ATDD-first implementation plan in Claude Code's native plan mode, with named design patterns called out where they earn their keep. The skill enters plan mode automatically (via the EnterPlanMode tool), runs /flagrare:codebase-explore to ground the plan in the actual codebase, checks every write the change makes (who else reads it, what it assumes about the data already there), then produces a plan-mode plan that MUST include all three: (1) 3-5 acceptance tests in plain English defining 'done' before any implementation, written behavior-first against the public API only; (2) any non-trivial structural decisions named as design patterns with a one-line rationale; and (3) the cheap SOLID and Clean Code wins in the code it extends (a rule kept in two places by hand, parallel maps, a sibling that does it better), planned inline instead of copying the local pattern's weakness. Plan mode's native approve/edit/reject button UI is the close, ExitPlanMode is how the skill ends. Use whenever the user wants to plan a feature, fix, or refactor, 'how should we implement X', 'plan this', 'let's design X', 'where do we start on Y'. Tests follow Kent Dodds Testing Trophy: behavior over implementation, integration-heavy, public-API-only, refactor-proof. The skill stops at the plan; it does not write implementation code."
 ---
 
 # ATDD Plan
@@ -83,13 +83,24 @@ Invoke `/flagrare:codebase-explore`. Pass it the user's description (or the brie
 
 Wait for it to complete. Do not start writing the plan until you have its output.
 
+### Step 2.5: Check every write
+
+List each place the change writes data: a table, a file, an event, a cache, a column a trigger watches. For each one, answer two questions before planning:
+
+1. **Who else reads or writes this?** Search the code for every reader and writer of what the change writes, in every repository you can reach (`gh search code` across the org when the code lives in several repos). Include triggers, jobs, imports and reports. A write that looks local can change what another feature, record or service sees.
+2. **What does the change assume about the data already there?** Uniqueness, how values are spread, which kinds of records exist, whether some are already in a broken state. When the data is reachable read-only (a warehouse, a read replica, seed or fixture data), check it with a query and keep the number. When it isn't, write the assumption down for Step 3.
+
+A reader the change can break becomes an acceptance test ("a change at one store leaves the other stores' prices unchanged"). A disproved assumption changes the plan before it is written. An unchecked assumption goes into Step 3's assumptions so the user sees it. If the brief came from `/flagrare:one-for-all`, its Codebase Findings already hold these answers: reuse them and check only the writes it didn't cover.
+
+Field-tested the hard way, twice: a rate change at one store of a chain deleted the price at every other store sharing the item's id, because a trigger matched on that id alone; and a link to an item page was planned for every request when most requests came from stores that don't have that page. Both plans read the code they changed. Neither asked who else read the rows, or what the existing data looked like.
+
 ### Step 3: Confirm scope (lightweight gate)
 
 Before writing the plan, post a 3-5 sentence synthesis of what you understood:
 
 - One-sentence framing of the feature/fix/refactor
 - The 2-3 most relevant locations exploration surfaced (with `path/to/file.ts:42`-style references)
-- 1-2 explicit assumptions you're planning around
+- 1-2 explicit assumptions you're planning around, plus any Step 2.5 assumption you could not check
 
 Then call `AskUserQuestion` with three options:
 
@@ -109,6 +120,7 @@ Write a plan-mode plan. Follow Claude Code's normal plan-mode conventions for sh
 2. **Name the design patterns** for any non-trivial structural decisions, with one-line rationale each. Or explicitly state none are needed.
 3. **Plan the easy wins** from non-negotiable 3 inline, in the step they belong to, and list bigger improvements as follow-ups. Or say in one line that the code being extended has none.
 4. When the opening context carries a bet from `/flagrare:measure-impact` whose tracking does not exist yet, add the event or metric as an early step and one acceptance test that it records the change. Without a bet, add nothing.
+5. **Carry the Step 2.5 answers**: each reader the change could break is covered by an acceptance test or named in the step that protects it, and each data check appears next to the decision it shaped, with its number. When a check found data already damaged by the problem being fixed, plan the repair (or say why not) in the same change.
 
 **Do NOT add**:
 

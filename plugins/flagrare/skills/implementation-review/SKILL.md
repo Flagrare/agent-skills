@@ -1,13 +1,13 @@
 ---
 name: implementation-review
-description: "Pre-commit quality gate. Invoke before every git commit, after /flagrare:staleness-audit. Seven checks, plan gaps, use-case coverage gaps, missing test scenarios, test philosophy violations (Kent Dodds Testing Trophy), SOLID violations, Clean Code violations, and security vulnerabilities. Each check is delegated to a parallel subagent. Surfaces findings before they land in history. Also invoke when the user says review this, am I done, did I miss anything, or check the quality."
+description: "Pre-commit quality gate. Invoke before every git commit, after /flagrare:staleness-audit. Nine checks, plan gaps, use-case coverage gaps, missing test scenarios, test philosophy violations (Kent Dodds Testing Trophy), SOLID violations, Clean Code violations, security vulnerabilities, an independent walk of the flow that never sees the plan, and falsifying the new tests (break the code, confirm each test fails). Each check is delegated to a parallel subagent. Surfaces findings before they land in history. Also invoke when the user says review this, am I done, did I miss anything, or check the quality."
 ---
 
 # Implementation Review
 
 Run this before every commit, after `/flagrare:staleness-audit`. The goal: **what was planned is implemented, what is implemented is tested, and what is tested is correct**.
 
-Each of the seven checks is run by a dedicated subagent. Spawn all seven in parallel, collect their reports, then synthesise into the output format below.
+Each of the nine checks is run by a dedicated subagent. Spawn all nine in parallel, collect their reports, then synthesise into the output format below.
 
 **REQUIRED BACKGROUND for Checks 2-4:** the test-related checks apply `/flagrare:testing-philosophy` (behavior over implementation, the Testing Trophy, the e2e necessity floor). Pass that skill's content into the Check 2, 3, and 4 subagent briefs so they judge against the same definition of "good test" the planning side uses.
 
@@ -33,9 +33,9 @@ If no plan is findable, say so explicitly and skip Checks 1-2 in the subagent br
 
 ---
 
-## Step 2: Dispatch seven subagents in parallel
+## Step 2: Dispatch nine subagents in parallel
 
-Spawn all seven subagents simultaneously using `model: "sonnet"`. Each subagent receives the relevant slice of inputs (described in each brief below) and returns findings in the format `Check N · [name]: ✓ clean | ⚠ [finding] | ✗ [blocking finding]`.
+Spawn all nine subagents simultaneously using `model: "sonnet"`. Each subagent receives the relevant slice of inputs (described in each brief below) and returns findings in the format `Check N · [name]: ✓ clean | ⚠ [finding] | ✗ [blocking finding]`.
 
 Do not run checks sequentially in the main agent. Spawn → collect → synthesise.
 
@@ -197,14 +197,41 @@ Return findings in the house line format. HIGH and MEDIUM severity block; LOW is
 
 ---
 
+### Subagent brief: Check 8: Independent walk
+
+**Inputs:** the problem only (the ticket's or brief's What and Why, or the user's request in one paragraph) and the repository path. **Not** the plan, the diff, the test names or any suspicion of yours: a reviewer handed your list confirms it, and this check exists to find what the plan never imagined. Checks 1 to 3 already judge the work against the plan.
+
+Brief:
+
+> Here is a problem and a repository. Walk the flow that solves it in 3 to 9 steps, each one action by a user or the system. For each step, list every condition the system can detect and must handle. For each step that writes data, search the code for who else reads or writes it, and say what the step assumes about data that already exists. Report the steps and the conditions. Finding nothing beyond the obvious is a valid result.
+
+When it returns, the main agent (not the subagent) compares its conditions with the staged tests and code. A condition nothing handles or tests is a finding: blocking when it loses or corrupts data, crosses into another reader's records, or breaks the main flow; advisory otherwise.
+
+---
+
+### Subagent brief: Check 9: Falsify the new tests
+
+**Inputs:** the staged diff, the test files it adds or changes, and the command that runs one test.
+
+A test that passes against code that isn't there protects nothing. Common causes: a mock that returns what the test expects, a synchronous "was not called" check right after an async action, an assertion built from the same list the code uses.
+
+1. Pick the tests to falsify: every acceptance test in the diff, then the other new tests on the riskiest behavior, at most 8 in total. Say which were skipped.
+2. Work in a throwaway copy, never the user's tree: `git worktree add "$TMPDIR/falsify-<n>" HEAD`, then `git diff --staged | git -C "$TMPDIR/falsify-<n>" apply`.
+3. For each test, revert or break the production lines it claims to cover (return early, drop the condition, return the old value), run that one test, and confirm it **fails**. Restore, run it again, and confirm it passes.
+4. Remove the worktree when done (`git worktree remove --force`).
+
+A test that still passes with its code broken is a blocking finding: name the test, the lines broken, and why it can't fail. If the tests can't run here (no runner, a service the suite needs is down), report the check as skipped with the reason, never as clean.
+
+---
+
 ## Step 3: Synthesise (main agent)
 
-After all seven subagents return, merge their findings into this format:
+After all nine subagents return, merge their findings into this format:
 
 ```
 Implementation review, [commit subject or staged file summary]
 
-Coverage: N staged files. Per check: 3 N/N · 4 N/N · 5 N/N · 6 N/N · 7 N/N; Check 1 N/N plan items; Check 2 N/N use cases. Skipped: <item> (<check>, <reason>). Omit the skipped clause if none.
+Coverage: N staged files. Per check: 3 N/N · 4 N/N · 5 N/N · 6 N/N · 7 N/N; Check 1 N/N plan items; Check 2 N/N use cases; Check 8 N conditions compared; Check 9 N/N tests falsified. Skipped: <item> (<check>, <reason>). Omit the skipped clause if none.
 
 Check 1 · Plan gaps
   ✓ All phase items present  |  ✗ Gap: [item], [present/partial/absent]
@@ -227,12 +254,18 @@ Check 6 · Clean Code
 Check 7 · Security
   ✓ No vulnerabilities in the diff  |  ✗ [file:line]: [category] ([severity]), [exploit in a phrase] + fix  |  ⚠ [lockfile moved / auditor unavailable]
 
+Check 8 · Independent walk
+  ✓ Every condition it found is handled and tested  |  ✗ [condition]: not handled / not tested, [why it matters]
+
+Check 9 · Falsified tests
+  ✓ Every picked test fails when its code is broken  |  ✗ [test name]: still passes with [lines] broken, [why]  |  ⚠ skipped: [reason]
+
 Summary: [N findings, fix before committing / Clean, proceed]
 ```
 
 If any check skipped an item without a reason, the Summary line says so and cannot read "Clean, proceed". Unexplained partial coverage is not a clean review.
 
-If a finding is **blocking** (plan gap, philosophy violation on a public API test, SOLID violation that breaks extensibility, a HIGH or MEDIUM security vulnerability), fix it before committing unless the user explicitly overrides.
+If a finding is **blocking** (plan gap, philosophy violation on a public API test, SOLID violation that breaks extensibility, a HIGH or MEDIUM security vulnerability, an unhandled condition from the independent walk that loses data or crosses into another reader's records, a test that can't fail), fix it before committing unless the user explicitly overrides.
 
 If a finding is **advisory** (a test name that could be clearer, a slightly long function), surface it but do not block.
 

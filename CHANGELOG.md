@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.96.0: 2026-11-30
+
+The team flow asks the two questions the solo flow just learned.
+
+### Improved Skills
+
+- **`/flagrare:atdd-plan` checks every write before planning**: for each place the change writes data, it asks who else reads or writes it, searching every repository it can reach, and what the change assumes about the data already there, with a read-only query when the data is reachable. A reader the change could break becomes an acceptance test, a disproved assumption changes the plan, and data already damaged by the bug gets a repair step. Field-tested the hard way, twice: a rate change at one store of a chain deleted the price at every other store sharing the item's id, and a link was planned for one kind of store when most requests came from another. Both plans read the code they changed; neither asked who else read the rows.
+- **`/flagrare:implementation-review` has two more checks, nine in all**: an independent walk, where an agent that gets only the problem (never the plan, the diff or a hunch) walks the flow and lists what can go wrong, so it finds what the plan never imagined; and falsified tests, where each acceptance test and the riskiest new tests run against their code deliberately broken, in a throwaway worktree, and must fail. A test that still passes with its code removed is blocking. `/flagrare:wrap-up` reports both.
+
 ## 1.95.0: 2026-11-30
 
 A team of one gets the design review too.

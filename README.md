@@ -1,6 +1,6 @@
 # agent-skills
 
-Forty-one skills that wrap around your development cycle in Claude Code. They turn tickets into ATDD plans, smoke-test features against a running app or service, hunt down bugs with runtime evidence, guard commits against doc drift, run seven-axis code review, draft changelogs that read like patch notes, and review PRs with full context from your tracker and design tools.
+Forty-eight skills that wrap around your development cycle in Claude Code. They turn tickets into ATDD plans, smoke-test features against a running app or service, hunt down bugs with runtime evidence, guard commits against doc drift, run nine-check code review, draft changelogs that read like patch notes, and review PRs with full context from your tracker and design tools.
 
 All skills are namespaced under `flagrare:*` to avoid collisions with other plugins. Installing this marketplace adds `/flagrare:intake`, `/flagrare:work-prep`, `/flagrare:smoke-test`, `/flagrare:wrap-up`, `/flagrare:pr-reviewer`, and forty-three more to every Claude Code session.
 
@@ -34,7 +34,7 @@ After this one-time bootstrap, `/flagrare:update` works for all future versions 
 
 `/flagrare:intake` reads a ticket (via Jira MCP, Linear, GitHub CLI, or a pasted URL), dispatches parallel subagents to follow every linked doc and PR, and assembles a context brief. Before asking clarifying questions, it grounds the brief in the actual code via `/flagrare:codebase-explore`, so questions reference specific files (`src/x.ts:84`) instead of abstract architecture. Hands off to `/flagrare:atdd-plan`.
 
-`/flagrare:atdd-plan` produces an implementation plan in Claude Code's native plan mode. It enters plan mode via `EnterPlanMode`, runs `/flagrare:codebase-explore` to ground the plan in real files, and produces a plan-mode plan that must include 3-5 behavior-first acceptance tests defining "done" before implementation and any non-trivial structural decisions named as design patterns with a one-line rationale. `ExitPlanMode` closes with the native approve/edit/reject button UI. The skill stops at the plan; it does not write implementation code.
+`/flagrare:atdd-plan` produces an implementation plan in Claude Code's native plan mode. It enters plan mode via `EnterPlanMode`, runs `/flagrare:codebase-explore` to ground the plan in real files, checks every write the change makes (who else reads it, in any repo, and what it assumes about the data already there, with a query when the data is reachable), and produces a plan-mode plan that must include 3-5 behavior-first acceptance tests defining "done" before implementation and any non-trivial structural decisions named as design patterns with a one-line rationale. `ExitPlanMode` closes with the native approve/edit/reject button UI. The skill stops at the plan; it does not write implementation code.
 
 `/flagrare:work-prep` orchestrates the full ticket-to-plan workflow. It calls `/flagrare:intake` first (which now grounds the brief in code before asking codebase-aware clarifying questions), then `/flagrare:atdd-plan` (which runs its own thorough exploration pass and produces an ATDD-first plan). One command from ticket to plan.
 
@@ -58,7 +58,7 @@ After this one-time bootstrap, `/flagrare:update` works for all future versions 
 
 `/flagrare:staleness-audit` diffs your staged changes against the repo's documentation surfaces (README, ADRs, public exports, doc comments, test names, changesets) and flags drift before it lands in history.
 
-`/flagrare:implementation-review` launches seven parallel subagents: plan-gap detection, use-case coverage, missing test scenarios, test philosophy (Kent Dodds Testing Trophy), SOLID violations, Clean Code violations, and security. The security check pulls in `/flagrare:security-audit`. Every check reports its coverage, and a check with unexplained skips cannot report clean.
+`/flagrare:implementation-review` launches nine parallel subagents: plan-gap detection, use-case coverage, missing test scenarios, test philosophy (Kent Dodds Testing Trophy), SOLID violations, Clean Code violations, security, an independent walk of the flow by an agent that never sees the plan (so it finds what the plan never imagined), and falsifying the new tests (it breaks the code each test covers, in a throwaway worktree, and checks the test fails). The security check pulls in `/flagrare:security-audit`. Every check reports its coverage, and a check with unexplained skips cannot report clean.
 
 `/flagrare:security-audit` is the collection's security pass. It reviews the staged diff for HIGH-confidence, concretely exploitable vulnerabilities (injection, broken authn/authz, secrets and data exposure, unsafe deserialization, crypto misuse, SSRF), scoped to the change plus its trust boundary, and audits dependencies with the repo's own package manager when a lockfile moved (degrading to an advisory flag when the auditor is not installed). Every finding carries a concrete exploit path; theoretical noise is dropped. Runs as Check 7 of `/flagrare:implementation-review` and standalone on demand.
 
@@ -158,7 +158,7 @@ A typical feature cycle:
 /flagrare:figma-matcher          UI work done, verify against Figma
 /flagrare:smoke-test             feature done, validate behaviour against a running app or service
 /flagrare:wrap-up                code done, full quality gate
-  /flagrare:implementation-review  (seven-axis review, called by wrap-up)
+  /flagrare:implementation-review  (nine-check review, called by wrap-up)
 /flagrare:staleness-audit        docs didn't drift
 git commit                       everything passes, commit
 /flagrare:open-pr                push and open a PR with proper context
