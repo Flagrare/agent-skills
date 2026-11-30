@@ -54,10 +54,10 @@ Write every section before asking anything else. A draft the user can correct co
 
 1. **Problem.** What the user or client needs, in two or three sentences, from their side.
 2. **Budget and no-gos.** The time budget, then what this work will deliberately not do. A no-go is a decision, so give each one its reason.
-3. **Language.** 5 to 10 domain terms, each with a one-line meaning. Test names, code names and the document use these words exactly. Take them from the assignment or the existing code before inventing new ones.
+3. **Language.** The domain terms the work needs, each with a one-line meaning (usually 5 to 10). Test names, code names and the document use these words exactly. Take them from the assignment or the existing code before inventing new ones.
 4. **Boundary.** What is inside the system and what is outside it. Outside is what tests replace with a fake; inside stays real, the way `/flagrare:testing-philosophy` asks.
 5. **Rules that must always hold.** The invariants: a total never goes negative, an order belongs to one store, a link never expires twice. Each one is a test later.
-6. **The walk.** The main flow in 3 to 9 steps, each step one action by the user or the system. Then go through the steps one at a time and list every condition the system can detect and must handle there: invalid input, a missing record, a duplicate, a timeout, a permission it lacks. On **every step that writes data**, also answer two questions:
+6. **The walk.** The main flow as a short list of steps (usually 3 to 9), each step one action by the user or the system. Then go through the steps one at a time and list every condition the system can detect and must handle there: invalid input, a missing record, a duplicate, a timeout, a permission it lacks. On **every step that writes data**, also answer two questions:
    - **Who else reads or writes this?** Search the code for every reader of the table, file, event or field the step writes, in every repository you can reach. A write that looks local can change what another feature, store or job sees.
    - **What am I assuming about the data that already exists?** Uniqueness, how values are spread, which kinds of records exist. When the data is reachable, check the assumption with a query and write down the result. When it isn't, list the assumption under **Assumptions**.
 7. **Rabbit holes.** A step that needs work nobody has done before, or that assumes a design nobody has found yet. Give each one a decision, a timeboxed spike, or a no-go. Never leave one open into planning.
@@ -84,7 +84,7 @@ A developer working alone has nobody to say "what about this case?". A fresh age
 
 Dispatch one subagent with **only** the Problem, Language and Boundary sections, and the repository path. Do not give it your walk, your conditions or what you suspect is missing: an agent handed your hypothesis confirms it. Its brief:
 
-> Walk the main flow of this change step by step, in 3 to 9 steps. For each step, list every condition the system can detect and must handle. For each step that writes data, list who else reads or writes it (search the code) and what the step assumes about data that already exists. Report the steps and the conditions. Finding nothing new is a valid result.
+> Walk the main flow of this change step by step, one action per step. For each step, list every condition the system can detect and must handle. For each step that writes data, list who else reads or writes it (search the code) and what the step assumes about data that already exists. Report the steps and the conditions. Finding nothing new is a valid result.
 
 Compare its conditions with yours. Every condition it found that your walk didn't goes into Step 5. If it found a different main flow, check whether yours missed a step or it misread the problem, and fix the one that's wrong.
 
@@ -93,7 +93,7 @@ Compare its conditions with yours. Every condition it found that your walk didn'
 Every condition from the walk and the second walk lands in exactly one place:
 
 - **Acceptance-test candidate**: at most 5 in total, counting the main flow. Pick the ones a user or client would notice: the main flow, the failures that lose data or money, and the cross-reader cases from Step 2. `/flagrare:atdd-plan` writes 3 to 5 acceptance tests, so more than 5 candidates means the plan drops some at random.
-- **Must also hold**: a one-line rule that still needs a test, usually a smaller one. These go to the plan as context, not as acceptance tests. Keep them to what the budget can test: about 8 for a day or less. Past that, the rest become defaults in the document, or no-gos; a brief with twenty rules has turned back into a spec.
+- **Must also hold**: a one-line rule that still needs a test, usually a smaller one. These go to the plan as context, not as acceptance tests. There is no cap: the list is as long as the walk found. A condition is never dropped to keep the brief short; it lands in one of these four places or it is still open.
 - **Decision**: the condition is really a choice (retry or fail, block or warn). It goes to Step 3 if costly, or becomes a default.
 - **No-go**: deliberately not handled, with the reason.
 

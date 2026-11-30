@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.96.2: 2026-11-30
+
+Every scenario the walk finds gets a home.
+
+### Improved Skills
+
+- **`/flagrare:one-for-all` keeps every condition it finds**: the "must also hold" list had a soft cap of about eight, which pushed real rules into untested defaults on a busy flow. The cap is gone, so every condition the walk finds lands as an acceptance test, a rule with a test, a decision or a no-go. The step and term counts are now guidance, not limits. The two caps that stay are the ones that matter: at most four questions to the user, and at most five acceptance tests for `/flagrare:atdd-plan`.
+
 ## 1.96.1: 2026-11-30
 
 The diagrams can count to nine now.
