@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.97.1: 2026-12-01
+
+The links survive the trip.
+
+### Bug Fixes
+
+- **`/flagrare:ticket-creator` keeps evidence links clickable**: the first tickets pushed with the new evidence rules lost every code link. Their link text was wrapped in code marks, and on the way through the tracker's API the code mark won, so the ticket showed dead file names where the links had been. The rule now says to keep link text plain, and the fetch-back check after the first push is what caught it.
+
 ## 1.97.0: 2026-12-01
 
 A ticket that can show its proof, shows it.
