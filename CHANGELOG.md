@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.97.0: 2026-12-01
+
+A ticket that can show its proof, shows it.
+
+### Improved Skills
+
+- **`/flagrare:ticket-creator` shows the evidence**: tickets used to state their findings and trust the reader to believe them. Two follow-ups drafted after a code review said how many accounts were affected and which code caused it, with bare file paths, no query behind the numbers and no link to the change that made it fail. A new *Show the evidence* section maps each kind of claim to its proof: code links pinned to a commit, a PR link for the change that caused it, the query or dashboard link behind every number, a link and a screenshot for anything visible, record and thread links. Evidence rides on the sentence it proves, images are saved next to the ticket and uploaded as attachments on push, and anything that can't be shown is marked as a guess. The templates, the self-check and the anti-patterns follow suit.
+
 ## 1.96.2: 2026-11-30
 
 Every scenario the walk finds gets a home.
