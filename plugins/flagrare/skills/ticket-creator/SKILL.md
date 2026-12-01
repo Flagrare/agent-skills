@@ -99,7 +99,7 @@ A claim the reader can check beats one they have to trust. Anything the ticket s
 Rules:
 
 - **Evidence sits on the sentence it proves.** A separate Evidence section only holds what doesn't fit inline: a longer query, a set of screenshots. Evidence links don't count against the 2-3 code pointer limit, since they ride on claims instead of adding bullets.
-- **Pin code links to a commit**, so the line numbers still match after the main branch moves, and check the lines on that commit before linking.
+- **Pin code links to a commit**, so the line numbers still match after the main branch moves, and check the lines on that commit before linking. Keep the link text plain (`[file.kt L42](url)`, not `` [`file.kt` L42](url) ``): on the way through a tracker API, code marks inside link text can win over the link, and the ticket ends up with dead file names where the links were.
 - **Images for anything visible.** A UI bug, a wrong email, a broken PDF, a chart: take or reuse a screenshot, save it next to the ticket file (`<ticket-slug>/before.png`), reference it in the markdown, and upload it as an attachment when pushing. Showing a change? Put before and after in one image.
 - **Fetch the evidence yourself.** If a link won't open or a number can't be pulled, write that in the ticket ("not confirmed: ...") instead of dropping the claim or stating it as fact. What can't be shown at all is marked as a guess ("I think", "likely").
 - **Link, don't copy, anything sensitive.** No secrets, personal data or customer content pasted as evidence; link to the record instead.
