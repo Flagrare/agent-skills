@@ -1,6 +1,6 @@
 ---
 name: ticket-creator
-description: "Create well-structured tickets as reviewable markdown files, then push to any tracker (Jira, Linear, Trello, Asana, Shortcut) via MCP or CLI after user review. Grounds each ticket in actual code by calling /flagrare:codebase-explore before drafting, and polishes the Context section via /flagrare:write-docs. Use when the user asks to create tickets, file bugs, write stories, create tasks, build a backlog, or convert specs/TDDs into implementation tickets."
+description: "Create well-structured tickets as reviewable markdown files, then push to any tracker (Jira, Linear, Trello, Asana, Shortcut) via MCP or CLI after user review. Grounds each ticket in actual code by calling /flagrare:codebase-explore before drafting, polishes the Context section via /flagrare:write-docs, and shows the evidence for every claim it can (code links pinned to a commit, the query behind each number, screenshots of what the user sees). Use when the user asks to create tickets, file bugs, write stories, create tasks, build a backlog, or convert specs/TDDs into implementation tickets."
 ---
 
 # Ticket Creator
@@ -79,6 +79,32 @@ Concretely:
 - **Cryptic is a bug.** If understanding a sentence requires having been in the meeting, rewrite it. The reader was not in the meeting.
 - **State decisions as facts, not minutes.** Never cite when or how a decision was made ("decided at the Jul 28 grooming", "per Tuesday's sync"): a ticket is self-contained, so write the decision as the way things are and link the decision doc if the reader needs the trade-offs. Provenance belongs in the decision doc, not the ticket.
 - **Use the tracker's rich formatting when pushing.** Identifiers, field names, classes and packages get inline code marks; links are real links with text, never bare URLs; sections are real headings, criteria real bullets. Every ticket key mentioned in a body is a link to that ticket: content pushed through the API is NOT auto-linkified the way typed text is, so a bare `PROJ-123` stays dead text (in Jira, write `[PROJ-123](https://<site>/browse/PROJ-123)`). A ticket that renders as flat prose with naked URLs and dead keys reads as unfinished even when the content is right. After the first push to a tracker, fetch one ticket back and check the stored formatting actually converted.
+
+---
+
+## Show the evidence
+
+A claim the reader can check beats one they have to trust. Anything the ticket says that can be shown gets shown, on the claim itself, from the first draft:
+
+| The ticket says | Show it with |
+|---|---|
+| The code does X | a link to the lines pinned to a commit (`https://github.com/<org>/<repo>/blob/<sha>/path#L10-L20`), never a bare `file:line` |
+| Another change caused this, or already fixes part of it | a link to that PR or commit, plus one clause on what it changed |
+| N records, users or orders are affected | the number, plus the query that found it (one line, naming the table) or a share link to the dashboard or notebook |
+| A screen, email or error looks wrong | a link to the screen, and a screenshot attached to the ticket |
+| One record behaves oddly | a link to that record in the admin tool |
+| Logs show it | a share link to the log search, or the error text quoted exactly |
+| Someone reported it | a link to the thread or the support case |
+
+Rules:
+
+- **Evidence sits on the sentence it proves.** A separate Evidence section only holds what doesn't fit inline: a longer query, a set of screenshots. Evidence links don't count against the 2-3 code pointer limit, since they ride on claims instead of adding bullets.
+- **Pin code links to a commit**, so the line numbers still match after the main branch moves, and check the lines on that commit before linking.
+- **Images for anything visible.** A UI bug, a wrong email, a broken PDF, a chart: take or reuse a screenshot, save it next to the ticket file (`<ticket-slug>/before.png`), reference it in the markdown, and upload it as an attachment when pushing. Showing a change? Put before and after in one image.
+- **Fetch the evidence yourself.** If a link won't open or a number can't be pulled, write that in the ticket ("not confirmed: ...") instead of dropping the claim or stating it as fact. What can't be shown at all is marked as a guess ("I think", "likely").
+- **Link, don't copy, anything sensitive.** No secrets, personal data or customer content pasted as evidence; link to the record instead.
+
+Field-tested the hard way (2026-12-01): two follow-up tickets drafted after a code review said how many accounts were affected and which code caused it, with bare file paths, no query behind the numbers and no link to the change that made it fail. The user's verdict: tickets need links, images and evidence for anything we can actually show.
 
 ---
 
@@ -264,8 +290,8 @@ Each template has an optional grounding subsection populated from `/flagrare:cod
 [2 to 4 sentences. Why this change is needed and what the reader must know that the bullets below don't say. Link the TDD/spec instead of restating it, assume the reader opens that link. Do not reproduce the spec here, and do not preview the "What needs to happen" list.]
 
 ## Existing Patterns (optional: from codebase-explore)
-- `path/to/file.ts:42`, the function this touches today
-- `path/to/utility.ts`, existing helper to reuse instead of writing fresh
+- [`file.ts` L42](https://github.com/<org>/<repo>/blob/<sha>/path/to/file.ts#L42), the function this touches today
+- [`utility.ts`](https://github.com/<org>/<repo>/blob/<sha>/path/to/utility.ts), existing helper to reuse instead of writing fresh
 - `prior-branch/feat-x`, abandoned approach, see PR #142 for why
 
 ## What needs to happen (optional, if implementation is known)
@@ -280,11 +306,11 @@ Each template has an optional grounding subsection populated from `/flagrare:cod
 
 ```markdown
 ## Context
-[What is happening vs what should happen. How discovered. Include IDs, threads, screenshots.]
+[What is happening vs what should happen. How discovered. Every claim carries its evidence inline (see *Show the evidence*): linked records and threads, the number with its query, a screenshot of what the user sees.]
 
 ## Suspect Code (optional: from codebase-explore)
-- `path/to/file.ts:128`, handler where the bad behavior originates
-- `path/to/validator.ts:64`, likely missing the guard for this input shape
+- [`file.ts` L128](https://github.com/<org>/<repo>/blob/<sha>/path/to/file.ts#L128), handler where the bad behavior originates
+- [`validator.ts` L64](https://github.com/<org>/<repo>/blob/<sha>/path/to/validator.ts#L64), likely missing the guard for this input shape
 
 ## Steps to Reproduce (if known)
 1. Step 1
@@ -302,8 +328,8 @@ Each template has an optional grounding subsection populated from `/flagrare:cod
 ## Environment
 [dev/prod/both, platform, browser, app version]
 
-## Reference (optional)
-[Logs, code links, related tickets.]
+## Evidence (optional)
+[Only what doesn't fit inline: the full query behind a number, screenshots (`![What the user sees](ticket-slug/actual.png)`), log search links, related tickets.]
 ```
 
 ### Spike Tickets
@@ -416,6 +442,7 @@ Specific and testable. When a criterion quotes text the user will read, quote th
 - [ ] No unglossed acronym or team shorthand (glossed once: in the epic for a backlog, in the ticket for a standalone one); nothing that requires having been in the meeting.
 - [ ] No decision provenance ("decided at X meeting", dates of syncs); decisions stated as facts with a link to the write-up.
 - [ ] Identifiers carry code marks and links have text; the push will render rich, not flat.
+- [ ] Every claim that can be shown is shown, on the claim: code linked at a pinned commit, each number with its query or dashboard link, every screen linked and screenshotted, records, PRs and threads linked. Anything unshown is marked as a guess or "not confirmed".
 
 After the file(s) are written and the index updated, **close with a tool, not prose.** A drafted ticket (or backlog) reads as "done," so ending with a prose "here's the ticket, let me know" frequently stops the turn before the user can act (the stall pattern in [`docs/research/2026-06-11-claude-code-goal-anti-stall.md`](../../../../docs/research/2026-06-11-claude-code-goal-anti-stall.md)). Issue an `AskUserQuestion` with options:
 
@@ -436,7 +463,8 @@ After the file(s) are written and the index updated, **close with a tool, not pr
 3. Call `getJiraProjectIssueTypesMetadata` to discover available issue types
 4. Create Epic first (from `00-epic.md`) if needed. Capture the key.
 5. Create child tickets sequentially, setting `parent` to Epic key
-6. Update `.md` files with the assigned key
+6. Upload every image the ticket references as an attachment and point the body at it. If the connected tool can't upload files, list the image paths for the user to attach and say so in the push summary; never push a body whose images point at local paths without saying so.
+7. Update `.md` files with the assigned key
 
 ### Linear
 
@@ -493,7 +521,8 @@ Present a summary with all created ticket keys/URLs.
 - Don't assume the project/team. Ask if unclear.
 - Don't hard-code a single tracker. Detect from context.
 - Don't impose this skill's default granularity when the team has a visible convention. Read the previous epic for the same feature and the team's latest backlog first (Step 0.25); "not broken down enough" from the user means this step was skipped.
-- Don't skip codebase grounding when a codebase exists. A ticket pointing at `path/to/file.ts:42` is dramatically more useful than one gesturing at "the relevant area".
+- Don't skip codebase grounding when a codebase exists. A ticket pointing at the exact lines is dramatically more useful than one gesturing at "the relevant area".
+- Don't state what you can show. A count without its query, a "this code does X" without a pinned link, or a "the screen looks wrong" without a screenshot asks the reader to trust you; show it instead (see *Show the evidence*).
 - Don't run `/flagrare:codebase-explore` sequentially for a backlog flow. Emit all `Agent` tool calls in a single message, the runtime executes them concurrently. N tickets must take roughly the same wall-clock as 1.
 - Don't polish acceptance criteria, environment, or metadata via write-docs. Those sections are mechanical by design; prose-ifying them blurs the testability.
 - Don't assume the reader was in the meeting. Every acronym, service nickname, and decision reference gets a gloss or a link; a ticket that only makes sense with the meeting context is cryptic, and cryptic is a bug.
