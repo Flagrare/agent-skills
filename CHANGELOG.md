@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.99.0: 2026-12-02
+
+Drafts talk like teammates, not like reports.
+
+### Improved Skills
+
+- **Every skill that writes to people is casual by default**: drafts came out correct but read like a report, with bold labels, formal connectors and a status-update register, so the user kept asking for a more casual rewrite. `/flagrare:pr-reviewer`, `/flagrare:impact-scan`, `/flagrare:support-triage`, `/flagrare:opportunity-scan` and `/flagrare:standup-report` now share one rule: anything the user sends to another person sounds like a quick message to a teammate unless the user asks for formal. That means first person and contractions, short spoken sentences, no headings or bold labels or report bullets, and no "Additionally", "Please note" or "In order to". Casual is still full sentences with a subject, never slang. The user's own messages in the thread set how casual, and they never make a draft formal. `/flagrare:communication-setup` now records casual as the default draft tone and only writes down a formal one when the user asks. Field-tested the hard way: after several rounds of correct but stiff drafts, the user asked for every skill that writes to people to "ALWAYS SOUND casual unless i say otherwise".
+
 ## 1.98.0: 2026-12-02
 
 Check the tracker before you file.
