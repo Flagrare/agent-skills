@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.98.0: 2026-12-02
+
+Check the tracker before you file.
+
+### Improved Skills
+
+- **`/flagrare:ticket-creator` searches for duplicates and neighbors first**: tickets were drafted without looking at what the tracker already held, so the same problem could be filed twice and related work went unlinked. A new step runs before drafting. It searches at least three ways (the symptom in the user's words, the product nouns, and the code identifiers grounding finds), closed tickets included. A real duplicate stops the draft and asks whether to comment on the existing ticket instead. A closed fix for the same symptom makes the new ticket a likely regression, linked to the old fix. A won't-do decision or an open PR for the same work is shown to the user first. A partial overlap narrows the new ticket, and neighbors get linked with one clause on how they relate, in the body and as tracker links on push. The review always says what was searched, even when nothing turned up. Backlogs search once for the whole feature, then each parallel grounding agent searches for its own ticket.
+
 ## 1.97.1: 2026-12-01
 
 The links survive the trip.
