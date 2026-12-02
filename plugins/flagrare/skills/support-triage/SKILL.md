@@ -68,6 +68,7 @@ Trace everything, always. List every claim the reply will make, and every claim 
 
 Save it as a draft in the reporter's thread, never as a root message. If a draft is already attached there, replace it the way the profile describes. Before writing it, read 2 or 3 of the user's own recent messages in that thread or channel, when there are any, and match their openers, warmth and length; they win over `voice.md`. Write it the way the user would say it to a teammate:
 
+- Casual by default, unless the user asks for formal: first person and contractions, short spoken sentences, no headings, bold labels or report bullets, no formal connectors ("Additionally", "Please note", "In order to"). Full sentences with a subject; casual is not slang.
 - Tag the reporter and start with the answer in one or two lines.
 - Use the domain's own terms consistently, and never a vague stand-in that could mean two states.
 - When the cause is a sequence of events, give a short dated timeline. Say what each request or change did, not who did it, and link the requests.

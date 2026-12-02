@@ -311,6 +311,8 @@ If an activity produced a real outcome (a bug found, a risk surfaced, a decision
 
 ### Tone
 
+Keep it casual unless the user asks for formal: the way you'd say it in the standup, with contractions and short spoken sentences, never a status-report register ("Additionally", "Please note", "In order to").
+
 Write in past tense. First-person if `first_person: true`, otherwise use the configured display name in the third person.
 
 Use connective tissue that conveys rhythm: *most of the day*, *while that was running*, *on the side*, *one thing that took longer than expected*. These convey shape without asserting a clock or calendar position, so they are always safe. Phrases that DO assert a position, *late afternoon*, *between meetings*, *Tuesday*, *first thing*, *yesterday evening*, are allowed only when a real timestamp in your timeline supports them (see "Pin every event to a real date"). Order beats by importance rather than by clock, but never invent a time to do it.

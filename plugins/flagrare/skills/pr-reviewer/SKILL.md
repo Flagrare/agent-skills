@@ -198,6 +198,15 @@ Findings that survive this step carry their evidence into the draft: the file an
 
 For every finding that survived Step 5, produce a GitHub-ready comment draft.
 
+**Casual by default.** Anything the user sends to another person (a PR comment, a chat reply, a ticket comment, an email, a pitch) sounds like a quick message to a teammate, unless the user asks for formal. That means:
+- first person and contractions ("I think", "it's", "we'd");
+- short sentences in plain words, the way you'd say them out loud;
+- no report shape: no headings, no bold labels, no bullets unless the message really is a list;
+- no formal connectors ("Additionally", "Furthermore", "Please note", "In order to", "As per");
+- full sentences with a subject and capitals: casual is not slang or texting shorthand.
+
+The user's own messages in the thread set how casual (openers, warmth, emoji). They never make a draft formal. Field-tested the hard way: after several rounds of drafts that were correct but read like a report, the user asked for every skill that writes to people to "ALWAYS SOUND casual unless i say otherwise".
+
 **Write in the user's voice, not a generic friendly one.** The comments go out under the user's name, and teammates know how they write. The voice guidance and examples further down are a fallback for when you know nothing about the user. Before drafting, load what you do know:
 
 0. **Their own comments in this same PR or thread**, if there are any. Read 2 or 3 of them first and match their openers, warmth and length. That is the register the readers of this thread already know, and it beats a profile drawn from other threads.

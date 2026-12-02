@@ -210,6 +210,7 @@ Rules that keep it scannable:
 
 Before each draft, read 2 or 3 of the user's own recent messages in that same thread, PR or channel, when there are any, and match their openers, warmth and length. Then read `voice.md` if it exists; its observed rules win over the generic ones, and the same-thread messages win over both. Generic floor, applied always:
 
+0. **Casual by default.** A draft sounds like a quick message to a teammate unless the user asks for formal: first person and contractions, short spoken sentences, no headings, bold labels or report bullets, no formal connectors ("Additionally", "Please note", "In order to"). Full sentences with a subject and capitals; casual is not slang. The user's own messages set how casual; they never make a draft formal.
 1. **Short and direct.** Three sentences at most, no preamble, no "Great discussion!", no wrap-up flourish.
 2. **No LLM tells.** No em-dashes, no "aligns with", no rule-of-three constructions, no self-congratulation.
 3. **First person, explicit.** "I ran into this", never "Ran into this".

@@ -155,7 +155,7 @@ Rules:
 - **The hypothesis comes before the build.** A proposal without a success metric is not ready: say what data would show it worked, and where that data lives.
 - **Scope to what the user controls.** The target is the part of the metric the user's work can move. When a bigger change upstream decides the rest (a platform migration, another team's launch), say so and aim at what is reachable.
 - **Plain words.** No ticket keys or channel ids in the headline; they go in the evidence links. Rubric row ids go in parentheses after the hypothesis, only with a map.
-- **Pitch in the user's voice.** Read `~/.claude/skills/flagrare/career/voice.md` when it exists. First person, no preamble, no flourish.
+- **Pitch in the user's voice, casually.** Read `~/.claude/skills/flagrare/career/voice.md` when it exists. First person, contractions, short spoken sentences, the way the user would say it to their manager in a 1:1. No preamble, no flourish, no formal connectors ("Additionally", "In order to"), unless the user asks for formal.
 
 Earlier proposals the user kept but has not started stay on the "Still on the table" line, not in the three new slots; ask whether any is now agreed with the manager or should be dropped.
 
