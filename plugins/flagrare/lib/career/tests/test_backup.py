@@ -1,0 +1,436 @@
+from __future__ import annotations
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+LIB = Path(__file__).resolve().parents[1]
+HOOKS = LIB.parents[1] / "hooks"
+sys.path.insert(0, str(LIB))
+import backup  # noqa: E402
+
+CAREER = ".claude/skills/flagrare/career"
+CONFIG = ".claude/skills/flagrare/config.json"
+OWN = "https://github.com/acme/app/pull/7"
+HELP = "https://chat.example.com/thread/42"
+LOG = (f"- 2026-10-01 | {OWN} | Shipped the export page so teams stop asking for CSVs | behavior: ownership\n"
+       f"- 2026-10-02 | {HELP} | -Unblocked the data team on a schema question | behavior: influence\n")
+FAKE_CLI = """#!/bin/sh
+if [ "$1" = "export" ]; then
+  printf '[{"content": "from the fake"}]\\n\\n  Update available: 1 -> 2\\n'
+  exit 0
+fi
+[ -f "$HOME/cli-fails" ] && exit 1
+for a in "$@"; do printf '%s\\x1f' "$a"; done >> "$HOME/cli-calls"
+printf '\\n' >> "$HOME/cli-calls"
+"""
+PLAIN_PATH = "/usr/bin:/bin"
+
+
+class CareerHome:
+    def __init__(self, root: Path):
+        self.root = root
+        self.career = root / CAREER
+        self.career.mkdir(parents=True)
+
+    def write(self, rel: str, value) -> None:
+        path = self.career / rel
+        path.write_text(value if isinstance(value, str) else json.dumps(value), encoding="utf-8")
+
+    def config(self, career: dict, **skills) -> None:
+        (self.root / CONFIG).write_text(json.dumps({"skills": {"career": career, **skills}}), encoding="utf-8")
+
+    def install_cli(self) -> None:
+        cli = self.root / ".resumancer" / "bin" / "resumancer"
+        cli.parent.mkdir(parents=True)
+        cli.write_text(FAKE_CLI)
+        cli.chmod(0o755)
+
+    def calls(self) -> list[list[str]]:
+        path = self.root / "cli-calls"
+        if not path.is_file():
+            return []
+        return [line.split("\x1f")[:-1] for line in path.read_text().splitlines()]
+
+    def full(self) -> None:
+        self.write("contributions.log.md", LOG)
+        self.write("own-work.json", {"streams": [{"id": "export", "log_links": [OWN]}]})
+        self.write("measurements.json", [
+            {"id": "export-page", "stage": "after", "work": {"title": "Export page", "link": OWN},
+             "result": {"sentence": "CSV requests fell from 12 to 2 a week"}},
+            {"id": "tiny-fix", "stage": "skipped", "result": {"sentence": ""}}])
+        self.write("initiatives.json", [
+            {"id": "faster-ci", "title": "Faster CI", "status": "active", "proposal": {"metric": "median CI minutes"}},
+            {"id": "maybe", "title": "Maybe later", "status": "candidate"}])
+        self.write("promotion-map.json", {"target": {"target_level": {"value": "Senior Engineer"}}})
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.home = CareerHome(Path(self._tmp.name) / "home")
+        patcher = mock.patch.dict(os.environ, {"PATH": PLAIN_PATH})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def remote_and_clone(self) -> Path:
+        base = Path(self._tmp.name)
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(base / "remote.git")], check=True)
+        clone = base / "backup"
+        subprocess.run(["git", "clone", "-q", str(base / "remote.git"), str(clone)], check=True, capture_output=True)
+        for key, value in (("user.name", "Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false")):
+            subprocess.run(["git", "-C", str(clone), "config", key, value], check=True)
+        return clone
+
+    def remote_files(self) -> list[str]:
+        out = subprocess.run(["git", "--git-dir", str(Path(self._tmp.name) / "remote.git"), "ls-tree", "-r",
+                              "--name-only", "main"], capture_output=True, text=True)
+        return sorted(out.stdout.split())
+
+    def commits(self) -> int:
+        out = subprocess.run(["git", "--git-dir", str(Path(self._tmp.name) / "remote.git"), "rev-list", "--count",
+                              "main"], capture_output=True, text=True)
+        return int(out.stdout.strip() or 0)
+
+
+class ResumancerEntries(Base):
+    def test_given_career_files_when_planned_then_each_fact_maps_to_one_entry_type(self):
+        self.home.full()
+        by_type = {}
+        for entry in backup.pending(str(self.home.root)):
+            by_type.setdefault(entry["type"], []).append(entry["content"])
+        self.assertEqual(len(by_type["build"]), 1)
+        self.assertIn("Shipped the export page", by_type["build"][0])
+        self.assertIn("2026-10-01", by_type["build"][0])
+        self.assertEqual(len(by_type["impact"]), 2)
+        self.assertTrue(any("CSV requests fell" in c for c in by_type["impact"]))
+        self.assertTrue(any("Unblocked the data team" in c for c in by_type["impact"]))
+        self.assertEqual(sorted(by_type["goal"]), ["Own Faster CI. Measured by: median CI minutes",
+                                                   "Reach Senior Engineer"])
+
+    def test_given_entries_sent_when_mirrored_again_then_nothing_is_sent_twice(self):
+        self.home.full()
+        self.home.install_cli()
+        first = backup.mirror(str(self.home.root))
+        second = backup.mirror(str(self.home.root))
+        self.assertEqual((first["sent"], second["sent"]), (5, 0))
+        self.assertEqual(len(self.home.calls()), 5)
+
+    def test_given_a_message_starting_with_a_dash_when_sent_then_it_is_never_read_as_a_flag_or_made_public(self):
+        self.home.full()
+        self.home.install_cli()
+        backup.mirror(str(self.home.root))
+        dashed = [c for c in self.home.calls() if "Unblocked" in c[-1]][0]
+        self.assertEqual(dashed[:4], ["impact", "-t", "career", "--"])
+        self.assertNotIn("--public", sum(self.home.calls(), []))
+
+    def test_given_the_cli_fails_when_mirrored_then_the_entry_stays_pending(self):
+        self.home.full()
+        self.home.install_cli()
+        (self.home.root / "cli-fails").write_text("")
+        result = backup.mirror(str(self.home.root))
+        self.assertEqual((result["sent"], result["failed"]), (0, 5))
+        self.assertEqual(len(backup.pending(str(self.home.root))), 5)
+
+    def test_given_mark_only_when_mirrored_then_entries_are_recorded_without_calling_the_cli(self):
+        self.home.full()
+        self.home.install_cli()
+        backup.mirror(str(self.home.root), mark_only=True)
+        self.assertEqual(self.home.calls(), [])
+        self.assertEqual(backup.pending(str(self.home.root)), [])
+
+    def test_given_another_mirror_is_running_when_mirrored_then_nothing_is_sent_twice(self):
+        self.home.full()
+        self.home.install_cli()
+        (self.home.career / backup.MIRROR_LOCK_DIR).mkdir()
+        self.assertEqual(backup.mirror(str(self.home.root))["sent"], 0)
+        self.assertEqual(self.home.calls(), [])
+
+    def test_given_nothing_to_send_when_mirrored_then_the_first_mirror_still_counts_as_done(self):
+        self.home.install_cli()
+        backup.mirror(str(self.home.root))
+        self.assertTrue(backup.status(str(self.home.root))["resumancer"]["first_mirror_done"])
+
+    def test_given_a_new_log_line_after_a_mirror_when_mirrored_then_only_it_is_sent(self):
+        self.home.full()
+        self.home.install_cli()
+        backup.mirror(str(self.home.root), mark_only=True)
+        self.home.write("contributions.log.md", LOG + f"- 2026-10-05 | {HELP}#2 | Reviewed the cache design | behavior: influence\n")
+        backup.mirror(str(self.home.root))
+        self.assertEqual([c[0] for c in self.home.calls()], ["impact"])
+
+
+class BackupSync(Base):
+    def test_given_a_backup_repo_when_synced_then_career_board_and_resumancer_reach_the_remote(self):
+        self.home.full()
+        self.home.install_cli()
+        clone = self.remote_and_clone()
+        board = Path(self._tmp.name) / "board"
+        board.mkdir()
+        (board / "data.json").write_text('{"items": []}')
+        self.home.config({"backup": {"repo_dir": str(clone)}, "resumancer": {"enabled": True},
+                          "board": {"dir": str(board)}})
+        report = backup.sync(str(self.home.root))
+        self.assertEqual(report["backup"], "pushed")
+        files = self.remote_files()
+        self.assertIn("career/contributions.log.md", files)
+        self.assertIn("board/data.json", files)
+        self.assertIn("resumancer/entries.json", files)
+        exported = (clone / "resumancer" / "entries.json").read_text()
+        self.assertEqual(json.loads(exported), [{"content": "from the fake"}])
+
+    def test_given_resumancer_on_but_no_first_mirror_when_synced_then_nothing_is_backfilled(self):
+        self.home.full()
+        self.home.install_cli()
+        self.home.config({"resumancer": {"enabled": True}})
+        backup.sync(str(self.home.root))
+        self.assertEqual(self.home.calls(), [])
+
+    def test_given_resumancer_on_after_a_first_mirror_when_a_win_is_logged_then_sync_sends_it(self):
+        self.home.full()
+        self.home.install_cli()
+        self.home.config({"resumancer": {"enabled": True}})
+        backup.mirror(str(self.home.root), mark_only=True)
+        self.home.write("contributions.log.md", LOG + f"- 2026-10-05 | {OWN} | Shipped the export filters | behavior: ownership\n")
+        backup.sync(str(self.home.root))
+        self.assertEqual([c[0] for c in self.home.calls()], ["build"])
+
+    def test_given_nothing_changed_when_synced_again_then_no_new_commit(self):
+        self.home.full()
+        clone = self.remote_and_clone()
+        self.home.config({"backup": {"repo_dir": str(clone)}})
+        backup.sync(str(self.home.root))
+        before = self.commits()
+        self.assertEqual(backup.sync(str(self.home.root))["backup"], "no changes")
+        self.assertEqual(self.commits(), before)
+
+    def test_given_an_emptied_career_folder_when_synced_then_the_backup_keeps_every_file(self):
+        self.home.full()
+        clone = self.remote_and_clone()
+        self.home.config({"backup": {"repo_dir": str(clone)}})
+        backup.sync(str(self.home.root))
+        for path in self.home.career.iterdir():
+            path.unlink()
+        backup.sync(str(self.home.root))
+        self.assertIn("career/contributions.log.md", self.remote_files())
+
+    def test_given_a_half_restored_career_folder_when_synced_then_the_backup_keeps_the_missing_files(self):
+        self.home.full()
+        clone = self.remote_and_clone()
+        self.home.config({"backup": {"repo_dir": str(clone)}})
+        backup.sync(str(self.home.root))
+        (self.home.career / "initiatives.json").unlink()
+        backup.sync(str(self.home.root))
+        self.assertIn("career/initiatives.json", self.remote_files())
+
+    def test_given_a_crashed_sync_left_an_old_lock_when_synced_then_it_takes_over_and_releases_it(self):
+        self.home.full()
+        clone = self.remote_and_clone()
+        self.home.config({"backup": {"repo_dir": str(clone)}})
+        lock = clone / backup.LOCK_DIR
+        lock.mkdir()
+        old = time.time() - backup.STALE_LOCK_SECONDS - 60
+        os.utime(lock, (old, old))
+        self.assertEqual(backup.sync(str(self.home.root))["backup"], "pushed")
+        self.assertFalse(lock.exists())
+
+    def test_given_a_commit_that_fails_when_synced_then_the_error_goes_to_the_log_file(self):
+        self.home.full()
+        clone = self.remote_and_clone()
+        hook = clone / ".git" / "hooks" / "pre-commit"
+        hook.write_text("#!/bin/sh\necho refused >&2\nexit 1\n")
+        hook.chmod(0o755)
+        self.home.config({"backup": {"repo_dir": str(clone)}})
+        self.assertEqual(backup.sync(str(self.home.root))["backup"], "commit failed")
+        self.assertIn("refused", (clone / backup.LOG_FILE).read_text())
+
+    def test_given_a_folder_that_is_not_a_clone_when_synced_then_it_says_so_and_writes_nothing(self):
+        self.home.full()
+        folder = Path(self._tmp.name) / "typo"
+        folder.mkdir()
+        self.home.config({"backup": {"repo_dir": str(folder)}})
+        self.assertEqual(backup.sync(str(self.home.root))["backup"], "not a git clone")
+        self.assertEqual(list(folder.iterdir()), [])
+
+    def test_given_a_clone_without_a_remote_when_synced_then_it_says_so(self):
+        self.home.full()
+        clone = self.remote_and_clone()
+        subprocess.run(["git", "-C", str(clone), "remote", "remove", "origin"], check=True)
+        self.home.config({"backup": {"repo_dir": str(clone)}})
+        self.assertEqual(backup.sync(str(self.home.root))["backup"], "no origin remote")
+
+    def test_given_the_backup_was_pushed_from_another_machine_when_synced_then_it_rebases_and_pushes(self):
+        self.home.full()
+        clone = self.remote_and_clone()
+        self.home.config({"backup": {"repo_dir": str(clone)}})
+        backup.sync(str(self.home.root))
+        other = Path(self._tmp.name) / "other"
+        subprocess.run(["git", "clone", "-q", str(Path(self._tmp.name) / "remote.git"), str(other)], check=True,
+                       capture_output=True)
+        (other / "career" / "voice.md").write_text("from the other laptop")
+        for args in (["add", "-A"], ["-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "x"],
+                     ["push", "-q"]):
+            subprocess.run(["git", "-C", str(other), *args], check=True, capture_output=True)
+        self.home.write("contributions.log.md", LOG + f"- 2026-10-06 | {HELP}#3 | Paired on a flaky test | behavior: influence\n")
+        self.assertEqual(backup.sync(str(self.home.root))["backup"], "pushed")
+        self.assertIn("career/voice.md", self.remote_files())
+
+    def test_given_the_export_fails_after_a_good_backup_when_synced_then_the_saved_export_stays(self):
+        self.home.full()
+        self.home.install_cli()
+        clone = self.remote_and_clone()
+        self.home.config({"backup": {"repo_dir": str(clone)}, "resumancer": {"enabled": True}})
+        backup.sync(str(self.home.root))
+        cli = self.home.root / ".resumancer" / "bin" / "resumancer"
+        cli.write_text("#!/bin/sh\nexit 1\n")
+        backup.sync(str(self.home.root))
+        self.assertEqual(json.loads((clone / "resumancer" / "entries.json").read_text()), [{"content": "from the fake"}])
+
+    def test_given_the_board_set_under_the_old_config_name_when_synced_then_it_is_still_backed_up(self):
+        self.home.full()
+        clone = self.remote_and_clone()
+        board = Path(self._tmp.name) / "board"
+        board.mkdir()
+        (board / "data.json").write_text("{}")
+        self.home.config({"backup": {"repo_dir": str(clone)}}, **{"senior-scan": {"board": {"dir": str(board)}}})
+        backup.sync(str(self.home.root))
+        self.assertIn("board/data.json", self.remote_files())
+
+    def test_given_another_sync_holds_the_lock_when_synced_then_it_skips(self):
+        self.home.full()
+        clone = self.remote_and_clone()
+        self.home.config({"backup": {"repo_dir": str(clone)}})
+        (clone / backup.LOCK_DIR).mkdir()
+        self.assertEqual(backup.sync(str(self.home.root))["backup"], "another sync is running")
+        self.assertEqual(self.remote_files(), [])
+
+    def test_given_a_push_that_fails_when_synced_then_the_error_goes_to_the_log_file(self):
+        self.home.full()
+        clone = self.remote_and_clone()
+        subprocess.run(["git", "-C", str(clone), "remote", "set-url", "origin", str(Path(self._tmp.name) / "gone.git")],
+                       check=True)
+        self.home.config({"backup": {"repo_dir": str(clone)}})
+        self.assertEqual(backup.sync(str(self.home.root))["backup"], "committed, push failed")
+        self.assertIn("push failed", (clone / backup.LOG_FILE).read_text())
+
+
+class StopHook(Base):
+    def run_hook(self) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(LIB / "backup.py"), "--home", str(self.home.root), "hook"],
+                              capture_output=True, text=True, timeout=10)
+
+    def test_given_nothing_configured_when_the_hook_runs_then_it_exits_quietly_and_touches_nothing(self):
+        self.home.full()
+        self.home.install_cli()
+        out = self.run_hook()
+        self.assertEqual((out.returncode, out.stdout, out.stderr), (0, "", ""))
+        self.assertEqual(self.home.calls(), [])
+        self.assertFalse((self.home.career / backup.SENT_FILE).exists())
+
+    def test_given_a_backup_set_up_when_the_hook_runs_then_the_career_files_reach_the_remote(self):
+        self.home.full()
+        clone = self.remote_and_clone()
+        self.home.config({"backup": {"repo_dir": str(clone)}})
+        started = time.time()
+        out = self.run_hook()
+        self.assertEqual((out.returncode, out.stdout), (0, ""))
+        self.assertLess(time.time() - started, 5)
+        deadline = time.time() + 30
+        while "career/contributions.log.md" not in self.remote_files() and time.time() < deadline:
+            time.sleep(0.2)
+        self.assertIn("career/contributions.log.md", self.remote_files())
+
+    def test_given_nothing_configured_when_the_hook_runs_then_no_background_sync_starts(self):
+        with mock.patch.object(backup.subprocess, "Popen") as popen:
+            backup.hook(str(self.home.root))
+        popen.assert_not_called()
+
+    def test_given_a_broken_config_when_the_hook_runs_then_it_still_exits_quietly(self):
+        (self.home.root / CONFIG).write_text("{not json")
+        out = self.run_hook()
+        self.assertEqual((out.returncode, out.stdout, out.stderr), (0, "", ""))
+
+    def test_given_the_plugin_hooks_file_when_read_then_the_stop_hook_runs_the_backup(self):
+        config = json.loads((HOOKS / "hooks.json").read_text())
+        commands = [hook["command"] for group in config["hooks"].get("Stop", []) for hook in group.get("hooks", [])]
+        self.assertTrue(any(c.endswith("lib/career/backup.py hook") for c in commands))
+
+
+class CommandLine(Base):
+    def cli(self, *args: str) -> dict:
+        out = subprocess.run([sys.executable, str(LIB / "backup.py"), "--home", str(self.home.root), *args],
+                             capture_output=True, text=True, timeout=30, check=True)
+        return json.loads(out.stdout)
+
+    def test_given_career_files_when_mirror_plan_runs_then_it_counts_entries_by_type(self):
+        self.home.full()
+        plan = self.cli("mirror-plan")
+        self.assertEqual((plan["count"], plan["by_type"]), (5, {"build": 1, "impact": 2, "goal": 2}))
+
+    def test_given_mark_only_on_the_command_line_when_run_then_status_shows_nothing_pending(self):
+        self.home.full()
+        self.home.install_cli()
+        self.cli("mirror", "--mark-only")
+        self.assertEqual(self.cli("status")["resumancer"], {"installed": True, "enabled": False,
+                                                            "first_mirror_done": True, "pending": 0})
+        self.assertEqual(self.home.calls(), [])
+
+
+class Restore(Base):
+    def test_given_a_new_laptop_when_restored_then_missing_files_come_back_and_existing_ones_stay(self):
+        self.home.full()
+        clone = self.remote_and_clone()
+        self.home.config({"backup": {"repo_dir": str(clone)}})
+        backup.sync(str(self.home.root))
+        (self.home.career / "initiatives.json").unlink()
+        self.home.write("voice.md", "written on the new laptop")
+        (clone / "career" / "voice.md").write_text("old voice")
+        result = backup.restore(str(self.home.root))
+        self.assertEqual(result["restored"], 1)
+        self.assertTrue((self.home.career / "initiatives.json").is_file())
+        self.assertEqual((self.home.career / "voice.md").read_text(), "written on the new laptop")
+
+
+class RepoCheck(Base):
+    def fake_gh(self, private: bool) -> None:
+        bin_dir = Path(self._tmp.name) / "bin"
+        bin_dir.mkdir(exist_ok=True)
+        gh = bin_dir / "gh"
+        gh.write_text(f"#!/bin/sh\necho '{{\"isPrivate\": {str(private).lower()}}}'\n")
+        gh.chmod(0o755)
+        os.environ["PATH"] = f"{bin_dir}:{PLAIN_PATH}"
+
+    def test_given_a_private_repo_when_checked_then_it_says_private(self):
+        clone = self.remote_and_clone()
+        self.fake_gh(True)
+        self.assertIs(backup.check_repo(clone)["private"], True)
+
+    def test_given_a_public_repo_when_checked_then_it_says_not_private(self):
+        clone = self.remote_and_clone()
+        self.fake_gh(False)
+        self.assertIs(backup.check_repo(clone)["private"], False)
+
+    def test_given_no_gh_when_checked_then_privacy_is_unknown(self):
+        self.assertIsNone(backup.check_repo(self.remote_and_clone())["private"])
+
+    def test_given_a_clone_without_a_remote_when_checked_then_the_remote_is_missing(self):
+        clone = self.remote_and_clone()
+        subprocess.run(["git", "-C", str(clone), "remote", "remove", "origin"], check=True)
+        self.assertIsNone(backup.check_repo(clone)["remote"])
+
+    def test_given_a_folder_that_is_not_a_clone_when_checked_then_it_says_so(self):
+        self.assertFalse(backup.check_repo(Path(self._tmp.name))["is_git"])
+
+    def test_given_a_clone_when_checked_then_its_remote_is_reported(self):
+        clone = self.remote_and_clone()
+        self.assertTrue(backup.check_repo(clone)["remote"].endswith("remote.git"))
+
+
+if __name__ == "__main__":
+    unittest.main()

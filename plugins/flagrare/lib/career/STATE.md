@@ -14,6 +14,10 @@ An optional trailing field ties the entry to a rubric row in the promotion map: 
 
 Two kinds of entries share the log: replies the user posted from a scan, and the user's own projects, which impact-scan's step 1b logs through `own_work.py record` (one entry per project, a new one only at a milestone). They look the same; `own-work.json` tells them apart.
 
+## resumancer-sent.json
+
+Keys of the career facts already sent to Resumancer, so each one is sent once: `{"sent": ["log:<hash>", "measure:<id>:<hash>", "initiative:<id>", "promotion:<hash>"]}`. Unlike the other files, `backup.py` writes it itself (from the Stop hook, which runs outside the sandbox), adding each key only after the Resumancer CLI accepted the entry. Deleting it makes the next mirror send everything again. It is backed up with the rest of the folder, so after `backup.py restore` on a new laptop the entries already in the old Resumancer count as sent; the Resumancer export in the backup repo holds them.
+
 ## own-work.json
 
 The user's own projects (streams), so later work joins the same project instead of becoming a new entry, and so the balance check never counts them as answering:

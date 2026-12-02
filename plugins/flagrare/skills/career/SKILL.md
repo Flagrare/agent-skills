@@ -33,7 +33,7 @@ Decide this first, and say it in the digest header.
 
 ### 1. Load state
 
-First anchor the clock the way `/flagrare:impact-scan` step 0 describes: run `date '+%Y-%m-%d %a %H:%M %Z'`, keep it as **now**, use its date as `--today` for every script, put it in the digest header, and pass it in the arguments of every skill this run calls (`now: <value>`), so all of them judge dates the same way. Then run `python3 <plugin root>/lib/career/career_state.py plan --home "$HOME"` and apply each `write` action with the Write tool, reading the target first if it exists. **Never delete anything.** Then run `coordinator.py due`.
+First anchor the clock the way `/flagrare:impact-scan` step 0 describes: run `date '+%Y-%m-%d %a %H:%M %Z'`, keep it as **now**, use its date as `--today` for every script, put it in the digest header, and pass it in the arguments of every skill this run calls (`now: <value>`), so all of them judge dates the same way. Then run `python3 <plugin root>/lib/career/career_state.py plan --home "$HOME"` and apply each `write` action with the Write tool, reading the target first if it exists. **Never delete anything.** Then run `coordinator.py due`. In an interactive run, also run `backup.py status` and offer what is missing (see [Backup and Resumancer](#backup-and-resumancer)).
 
 ### 2. Run what is due, in order
 
@@ -92,6 +92,29 @@ Rebuild the board once, after everything else: update `<board dir>/data.json` wi
 The page also has search and filters, foldable panels, keyboard shortcuts, "new since your last visit" marks and "Tell Claude" buttons that copy a sentence for the user to paste into chat; impact-scan describes how to handle those sentences.
 
 The page itself warns when its scan is two or more days old. If no board folder is configured: interactive, ask once where it should live (default `~/career-board`) and save it as `skills.career.board.dir`; scheduled, skip the board and say so in the caveat line. If the sandbox blocks the write, rerun the build outside it; if the build fails, say so in the caveat line.
+
+## Backup and Resumancer
+
+Both are optional and run on their own once set up: the plugin's Stop hook calls `<plugin root>/lib/career/backup.py hook` after every turn. The hook does nothing when neither is set up. Otherwise it returns at once and does the work in the background, so it never slows a turn.
+
+- **Backup:** copies the career folder (and the board's `data.json`, plus the Resumancer export when that is on) into a private git repo the user owns, then commits and pushes only when something changed. It never deletes a file from the backup, so a new or half-restored laptop can't erase it. When the backup was pushed from another machine, it rebases and pushes again. Errors go to `.sync.log` in that repo.
+- **Resumancer:** when the [Resumancer](https://resumancer.com) CLI is installed, each career fact also becomes a Resumancer entry, once: a log entry for the user's own project is a `build`, any other log entry (help, reviews, unblocking someone) and a measured result is an `impact`, and the project the user owns and the promotion target are `goal`s. Entries are private and tagged `career`. Resumancer can't set an entry's date, so each entry starts with the date it happened, when the career files have one. Reflections are not created: the user writes those in Resumancer.
+
+Step 1 runs `python3 <plugin root>/lib/career/backup.py status`. Offer each missing piece once (save the refusal as `skills.career.backup_declined_at` or `skills.career.resumancer_declined_at` in `config.json`, and do not ask again for 90 days). Never offer in a scheduled run.
+
+To set up the backup:
+
+1. Ask for a folder that is a clone of a **private** repo the user created. Never create the repo for them.
+2. Run `backup.py check-repo <dir>`. Refuse when `is_git` is false, `remote` is null or `private` is false. When `private` is null (no `gh`), ask the user to confirm the repo is private.
+3. Save `skills.career.backup.repo_dir` in `config.json` with the Write tool, reading the file first and keeping every other key.
+4. On a new laptop, when the repo already has a `career/` folder, run `backup.py restore` first. It copies back only the files missing here and never overwrites.
+5. Run `backup.py sync` once and report what it says.
+
+To turn on Resumancer:
+
+1. Run `backup.py mirror-plan` and tell the user how many entries it would create, by type.
+2. Ask whether to add them all now (each dated today in Resumancer, with the original date in its text) or only new ones from now on.
+3. Save `skills.career.resumancer.enabled: true`. Then run `backup.py mirror` for all now, or `backup.py mirror --mark-only` for only new ones.
 
 ## Setting up a recurring run
 
