@@ -1,6 +1,6 @@
 ---
 name: ticket-creator
-description: "Create well-structured tickets as reviewable markdown files, then push to any tracker (Jira, Linear, Trello, Asana, Shortcut) via MCP or CLI after user review. Grounds each ticket in actual code by calling /flagrare:codebase-explore before drafting, polishes the Context section via /flagrare:write-docs, and shows the evidence for every claim it can (code links pinned to a commit, the query behind each number, screenshots of what the user sees). Use when the user asks to create tickets, file bugs, write stories, create tasks, build a backlog, or convert specs/TDDs into implementation tickets."
+description: "Create well-structured tickets as reviewable markdown files, then push to any tracker (Jira, Linear, Trello, Asana, Shortcut) via MCP or CLI after user review. Searches the tracker first for duplicates and related tickets (open and closed), then grounds each ticket in actual code by calling /flagrare:codebase-explore before drafting, polishes the Context section via /flagrare:write-docs, and shows the evidence for every claim it can (code links pinned to a commit, the query behind each number, screenshots of what the user sees). Use when the user asks to create tickets, file bugs, write stories, create tasks, build a backlog, or convert specs/TDDs into implementation tickets."
 ---
 
 # Ticket Creator
@@ -157,6 +157,48 @@ Look for two things, in this order:
 2. **The team's own most recent backlog.** Recent epics by the same squad, or local backlog folders (`*_tickets/`, `docs/backlog/`) and their `INDEX.md`. Take the working model you find there (for example "contract first, frontend mock layer, every ticket 1-2 PRs, sized S/M, scenarios mapped to tickets"), plus the title prefixes and numbering.
 
 Apply the precedent as the default, and deviate only where this work's constraints force it (a split the precedent had that would break here, or a ticket it needed that doesn't apply). State each deviation in one line in the INDEX so the reader sees it was deliberate. If no precedent exists, say so in the INDEX and fall back to the defaults below.
+
+---
+
+## Step 0.4: Check for Duplicates and Neighbors
+
+Before drafting, search the tracker for tickets that already cover this work, or sit close to it. A duplicate splits the history and the discussion across two tickets. A neighbor that nobody links gets fixed twice, or fixed in a way that breaks the other one.
+
+**Search more than once.** Tracker search is literal: one query with the wrong word finds nothing, and "nothing found" then means nothing. Run at least three searches:
+
+1. **The symptom or the outcome, in the user's words**, and the exact error or UI text when there is one.
+2. **The product nouns**: the screen, the feature, the entity.
+3. **The code identifiers** the work touches: a function, an endpoint, a table. Run this one after grounding (Step 0.5) has named them.
+
+Include closed tickets, and look back about a year. A closed ticket for the same symptom can mean a regression, and one closed as won't-do is a decision the new ticket has to answer. Scope each search to the project, and also to the epic or component when the work clearly sits in one.
+
+| Tracker | How to search |
+|---|---|
+| Jira | JQL `project = KEY AND (summary ~ "term" OR text ~ "term") ORDER BY updated DESC`, without a status filter |
+| Linear | the MCP's issue search, or `linear issue list --search "term"`, with closed issues included |
+| GitHub Issues | `gh issue list --search "term" --state all`, plus `gh search prs "term"` for work already in flight |
+| Shortcut / Asana / Trello | the MCP's search, with archived and done items included |
+
+Also search the local backlog folders (`docs/backlog/`, `*_tickets/`) for drafts that were never pushed.
+
+**Sort each hit, then act on it:**
+
+| The hit | What to do |
+|---|---|
+| **Duplicate**: same problem, same scope, still open | Stop before drafting. Ask the user: comment on the existing ticket, or create this one anyway (and say why it is different). |
+| **Done before**: the same symptom, closed as fixed | Draft the ticket as a likely regression. Link the old ticket and the change that fixed it. |
+| **Declined**: closed as won't-do or not a bug | Show it to the user before drafting. The new ticket has to say what changed since that call. |
+| **Overlap**: covers part of this scope | Narrow the new ticket to what is left, and link the other one. |
+| **Neighbor**: same area or the same code, different problem | Link it in the ticket, with one clause on how the two relate. |
+| **Same work in flight**: an open PR, or an assigned ticket in progress | Show it to the user. The owner may already be doing this. |
+
+Each linked ticket goes in the ticket body as a link with its key and title, plus one clause on why it matters ("[PROJ-88 Checkout total ignores discounts](url) fixed the same total last year"). When the push happens, create the tracker's own link too (Jira: Relates, Duplicates or Blocks; Linear: a relation; GitHub: "Related to #N" in the body).
+
+**Say what was searched.** When presenting the drafts, add one line with the searches that ran and what they found, for example "Searched open and closed tickets for 'checkout total', 'discount' and `applyDiscount`: one neighbor, no duplicates." This holds even when nothing turns up, so the reader can tell the check happened.
+
+**Skip it** only when the user already checked and says so, or when no tracker can be searched (then say that in the presentation line).
+
+**Backlogs:** run one search for the feature as a whole first, since an existing epic or another squad's tickets may already hold part of it. Then each parallel grounding agent (Step 0.5) also searches for its own candidate ticket, using the queries above.
 
 ---
 
@@ -396,11 +438,12 @@ Specific and testable. When a criterion quotes text the user will read, quote th
 
 1. Determine issue type, prefix, parent, and tracker.
 2. Ask for the backlog folder path if not obvious from context.
-3. **Ground in code**: if conditions allow (see Step 0.5), call `/flagrare:codebase-explore` with the ticket's working title and description. Capture findings.
-4. Write the `.md` file with the next available sequence number, including the grounding subsection if applicable.
-5. **Polish the Context**: if grounding ran and polish wasn't opted out, call `/flagrare:write-docs` on the Context section. Replace the draft Context with the polished version. **Do not end your turn here**: a polished ticket file looks finished, but steps 6-7 still remain. Continue in the same turn.
-6. If an `INDEX.md` exists, update it.
-7. Present the result, see *Presenting the result* below (tool-driven close, not prose).
+3. **Check for duplicates and neighbors** (Step 0.4): search by symptom and product nouns. On a duplicate, stop and ask before drafting.
+4. **Ground in code**: if conditions allow (see Step 0.5), call `/flagrare:codebase-explore` with the ticket's working title and description. Capture findings, then run the code-identifier search from Step 0.4.
+5. Write the `.md` file with the next available sequence number, including the grounding subsection and the related tickets if applicable.
+6. **Polish the Context**: if grounding ran and polish wasn't opted out, call `/flagrare:write-docs` on the Context section. Replace the draft Context with the polished version. **Do not end your turn here**: a polished ticket file looks finished, but steps 7-8 still remain. Continue in the same turn.
+7. If an `INDEX.md` exists, update it.
+8. Present the result, see *Presenting the result* below (tool-driven close, not prose).
 
 ## Workflow: Spec/TDD to Backlog
 
@@ -412,7 +455,7 @@ Specific and testable. When a criterion quotes text the user will read, quote th
    - The cross-cutting tickets the precedent carved out (tracking, email/templates, admin/ops tooling, QA validation, e2e, launch/flag removal, monitoring after rollout)
    - The precedent's late additions, pre-empted as tickets now
    - Sizing (precedent first, 2-3 days as fallback)
-4. **Parallel codebase grounding**: if conditions allow (Step 0.5), dispatch N parallel `/flagrare:codebase-explore` agents (one per candidate ticket) by emitting N `Agent` tool calls with `model: "sonnet"` in a single message. Wait for all results before drafting.
+4. **Check for duplicates, then ground in parallel**: search the tracker for the feature as a whole (Step 0.4). Then, if conditions allow (Step 0.5), dispatch N parallel `/flagrare:codebase-explore` agents (one per candidate ticket) by emitting N `Agent` tool calls with `model: "sonnet"` in a single message. Each agent also runs Step 0.4's searches for its own ticket. Wait for all results before drafting, and drop or narrow any candidate that turned out to be covered.
 5. **Draft and polish each ticket**: for each ticket: assemble with grounding findings, then call `/flagrare:write-docs` on the Context section (skip if grounding was skipped or polish opted out).
 6. **Write all files:**
    - `00-epic.md` (if creating a new Epic/Project)
@@ -443,6 +486,7 @@ Specific and testable. When a criterion quotes text the user will read, quote th
 - [ ] No decision provenance ("decided at X meeting", dates of syncs); decisions stated as facts with a link to the write-up.
 - [ ] Identifiers carry code marks and links have text; the push will render rich, not flat.
 - [ ] Every claim that can be shown is shown, on the claim: code linked at a pinned commit, each number with its query or dashboard link, every screen linked and screenshotted, records, PRs and threads linked. Anything unshown is marked as a guess or "not confirmed".
+- [ ] The duplicate check ran (Step 0.4) with at least three searches, closed tickets included. Every related ticket it found is linked with one clause on why, and the presentation carries the one line on what was searched.
 
 After the file(s) are written and the index updated, **close with a tool, not prose.** A drafted ticket (or backlog) reads as "done," so ending with a prose "here's the ticket, let me know" frequently stops the turn before the user can act (the stall pattern in [`docs/research/2026-06-11-claude-code-goal-anti-stall.md`](../../../../docs/research/2026-06-11-claude-code-goal-anti-stall.md)). Issue an `AskUserQuestion` with options:
 
@@ -504,6 +548,8 @@ Update each `.md` file metadata:
 **Status:** created
 ```
 
+Create the tracker links for every related ticket the body names (Step 0.4), so they show in the tracker's own linked-issues panel, not only in the text.
+
 Update `INDEX.md` summary table status from `draft` to `created` with the ticket key.
 
 Present a summary with all created ticket keys/URLs.
@@ -513,6 +559,7 @@ Present a summary with all created ticket keys/URLs.
 ## Anti-patterns
 
 - Don't create tickets directly in the tracker without writing .md files first.
+- Don't draft before searching the tracker. One search with one word proves nothing: search by symptom, product nouns and code identifiers, closed tickets included (Step 0.4).
 - Don't push without explicit user approval. Always review first.
 - Don't skip acceptance criteria. Every ticket needs them.
 - Don't write tickets larger than 3 days of work. Break them up.
