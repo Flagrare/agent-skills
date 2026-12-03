@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.102.0: 2026-12-03
+
+Entries you can read a year from now.
+
+### Improved Skills
+
+- **`/flagrare:career` has Sonnet write each Resumancer entry before sending it**: the mirror sent career facts as they sit in the contributions log, written for a promotion packet with links, ticket ids, coworker names and team jargon, so the entries read as cryptic and made no sense on their own. Now a headless Claude session (`claude -p --model sonnet`, no tools, hooks off) rewrites each fact first. Each entry stands alone, with as much context as it takes for someone outside the company: the outcome first, the challenge, how you worked it out, the judgment involved, and the impact with every number the note gives, in the first person. It leaves out names, links, ids, insider words and labels, and never adds a result or a lesson the note doesn't state. The rules follow `/flagrare:brag-doc` and Julia Evans' brag document guide. Each fact is written once and kept, and a fact with no text from the writer stays pending instead of going over raw. Set `skills.career.resumancer.about` to a line or two on your job so the writer can explain context. `backup.py preview` shows notes next to their rewrites without sending anything, and `backup.py rewrite` replaces entries that went over as raw notes, keeping any you edited. Field-tested the hard way: after the first 101 entries were mirrored, the user said they meant nothing to him, and a first fix that capped entry length cut the very context that makes them make sense.
+- **`/flagrare:brag-doc` Resumancer mode writes to the same standard**: it asked for one short claim per entry, named coworkers and added `--public` on its own. Now its entries follow the career writer's rules, and it suggests which entries could go public instead of making them public.
+
 ## 1.101.0: 2026-12-03
 
 Due checks stop waiting to be asked for.
