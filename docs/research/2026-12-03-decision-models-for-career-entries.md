@@ -1,0 +1,57 @@
+# Research: decision models (Jev and local alternatives) for the career entry pipeline
+
+- **Slug:** `2026-12-03-decision-models-for-career-entries`
+- **Date:** 2026-12-03
+- **Status:** in-progress
+- **Triggered by:** the career mirror assigned entry types by a rule, so no entry was ever a reflection; the user suggested a Jev-like model for the decisions around each entry.
+- **Informed:** the career entry pipeline in `plugins/flagrare/lib/career/backup.py` (pending decision).
+
+## Question
+
+Can a decision model, one that returns a typed answer with a probability instead of text, make the yes/no and pick-one calls around a career entry (its type, whether it is safe to publish, whether it names or blames someone) better than a rule or a general LLM, and can it run locally or on an account the user already has?
+
+## Sources
+
+### [local-jev README](https://github.com/amithgc/local-jev)
+- **Authors / Org:** amithgc (not affiliated with TypeSafe)
+- **Type:** open-source project
+- **Published:** unknown
+- **Accessed:** 2026-12-03
+- **Relevance:** high
+- **What this contributed:** the wire format (`POST /v1/systemone`, a `state` plus named questions of type `noul`, `choice` up to 255 options, or `score` up to 10 levels, each answer with probabilities and a confidence), a fully local server on Apple Silicon, and measured numbers: default `llm-qwen3.5-4b` (9.32 GB, about 8.5 GB memory) scores 80.5% on JevBench public against 86.6% published for hosted Jev, median 651 ms on an M4 Max. It also says nothing leaves the machine after the first model download.
+- **Quoted:**
+  > "No model in local-jev ever generates text"
+
+### [Ollama introduces support for Jev-style decision models](https://alternativeto.net/news/2026/9/ollama-introduces-support-for-jev-style-decision-models-for-local-ai-processing/)
+- **Authors / Org:** AlternativeTo (news, uncredited author)
+- **Type:** news article
+- **Published:** 2026-10-01
+- **Accessed:** 2026-12-03
+- **Relevance:** medium
+- **What this contributed:** Ollama 0.35+ exposes the same `/v1/systemone` endpoint with `nimble`, `tev1` and `tev1:0.8b`, so an Ollama install already on the machine can serve decisions. The 91 ms per decision figure is Ollama's own claim on an M5 Max.
+
+### [Jev decision models: what you need to know and why](https://www.thoughtworks.com/en-ec/insights/blog/generative-ai/jev-decision-models-what-need-know-why)
+- **Authors / Org:** Thoughtworks (interview with Ben O'Mahony)
+- **Type:** engineering blog
+- **Published:** 2026-10-12
+- **Accessed:** 2026-12-03
+- **Relevance:** medium
+- **What this contributed:** framing: Jev is from TypeSafe, launched mid-September 2026, returns only structured probabilistic decisions, and fits evaluation and confidence gates around an agent rather than writing.
+
+### [Top open-source Jev alternatives](https://www.datacamp.com/blog/top-open-source-jev-alternatives)
+- **Authors / Org:** DataCamp
+- **Type:** engineering blog
+- **Published:** 2026-09-23
+- **Accessed:** 2026-12-03
+- **Relevance:** medium
+- **What this contributed:** the hosted model's weights and architecture are not public; open options are Laya (ModernBERT-based, 322M to 421M), Bespoke Nimble (Qwen3.5-9B with LoRA) and Kev (0.8B to 9B). Its advice, shared by local-jev: act on high confidence, escalate low confidence to a human or a larger model.
+
+## Synthesis
+
+A decision model does not write, so it cannot replace the Sonnet writer. It fits the decisions around each entry: the entry type (`choice` over build, impact, goal, reflection), and publish-safety checks (`noul`: names a person, blames someone, leaks an amount, unexplained insider term) that today are a regex ([local-jev](#local-jev-readme)). Its value over the regex and over asking the writer is the probability: a confident answer is applied, a low one goes to the user ([DataCamp](#top-open-source-jev-alternatives)).
+
+It can run locally, with nothing leaving the machine: local-jev on Apple Silicon, or Ollama's decision models through the same endpoint ([Ollama](#ollama-introduces-support-for-jev-style-decision-models)). Local accuracy trails hosted Jev (80.5% against 86.6% on JevBench), so the confidence gate matters. Hosted Jev sends company work facts to a new vendor, which needs the employer's approval first.
+
+## Downstream uses
+
+- Chat answer to the user on 2026-12-03 about running a decision model next to the entry writer.
