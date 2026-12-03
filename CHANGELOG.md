@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.104.0: 2026-12-03
+
+A career record that starts when your job did.
+
+### Improved Skills
+
+- **`/flagrare:career` asks where your career record starts, then backfills the gap**: the record began the day the skills were set up, so brag docs, promotion packets and the Resumancer journal showed a few weeks of work as the whole story, with none of the projects you led before. Now a career run, and the first impact scan, ask once: since you joined (found from your first pull request, your first chat message or the hire date, then confirmed with you), since a date you pick, or from today. `coordinator.py record` reports the months with no evidence, and `/flagrare:impact-timeline` backfills them into `career/history.json`: one fact per project you led, designed or built, and one per notable moment, each with its date and links. `/flagrare:brag-doc`, `/flagrare:promotion` and the Resumancer mirror read those facts like log entries, and the mirror sends each with its real date. Field-tested the hard way: a journal of 103 entries began two months before the day it was set up, a year after the job started.
+- **The Resumancer writer judges each entry's type**: the type came from a rule (a link to your own work became a build, anything else an impact), so no entry was ever a reflection and many were filed under the wrong kind. The writer now returns the type it reads from the fact (build, impact, goal or reflection), a goal stays a goal, and `history.json` accepts reflections: lessons you stated, feedback you took and acted on.
+- **Career entries can go to their own Resumancer branch**: set `skills.career.resumancer.branch` (the employer's name, for example) and every career entry goes there, so one job's work stays together. The branch is created private first, because Resumancer creates an unknown branch as public. The rule check also catches "her" now.
+
 ## 1.103.0: 2026-12-03
 
 Entries you could publish tomorrow.
