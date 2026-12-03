@@ -51,9 +51,10 @@ WRITER_BATCH = 15
 WRITER_TIMEOUT_SECONDS = 300
 PREVIEW_COUNT = 3
 # Things the writer is told to leave out but sometimes keeps; an entry with one is written once more.
-BROKEN_RULES = re.compile(r"\bamplification\b|\b(?:Skill|Impact):|https?://|\b[A-Z]{2,}-\d+\b|\u2014", re.IGNORECASE)
+BROKEN_RULES = re.compile(r"\bamplification\b|\b(?:Skill|Impact):|https?://|\b[A-Z]{2,}-\d+\b|\u2014"
+                          r"|\b(?:he|she|him|his|hers|himself|herself)\b", re.IGNORECASE)
 RETRY_NOTE = ("\n\nAn earlier answer for these facts broke the rules above: it labelled the kind of work, "
-              "or kept a link, a ticket id or an em dash. Write them again without any of that.")
+              "kept a link, a ticket id or an em dash, or called someone he or she. Write them again without any of that.")
 MIRROR_LOCK_DIR = ".resumancer-mirror.lock"
 LOCK_DIR = ".sync.lock"
 LOG_FILE = ".sync.log"
