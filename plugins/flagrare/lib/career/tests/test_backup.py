@@ -36,6 +36,9 @@ def record(call):
 def stored():
     path = os.path.join(home, "store")
     return [json.loads(line) for line in open(path)] if os.path.exists(path) else []
+def store(rows):
+    with open(os.path.join(home, "store"), "w") as f:
+        f.writelines(json.dumps(row) + "\\n" for row in rows)
 if sys.argv[1:2] == ["export"]:
     text = json.dumps([{"content": "from the fake"}] + [{"content": "x" * 1000}] * EXPORT_FILLER)
     text += "\\n  Update available: 1 -> 2\\n"
@@ -54,6 +57,10 @@ if sys.argv[1:2] == ["mcp"]:
         if msg["method"] == "tools/call" and msg["params"]["name"] == "search_entries":
             query = msg["params"]["arguments"]["query"]
             answer = [row for row in stored() if query in row["content"]]
+        elif msg["method"] == "tools/call" and msg["params"]["name"] == "delete_entry":
+            gone = msg["params"]["arguments"]["id"]
+            store([row for row in stored() if str(row["id"]) != gone])
+            answer = {"success": True, "entry_number": gone}
         elif msg["method"] == "tools/call":
             args = msg["params"]["arguments"]
             refused = os.path.join(home, "mcp-refuses")
@@ -61,8 +68,8 @@ if sys.argv[1:2] == ["mcp"]:
                 answer = {"error": "refused"}
             else:
                 record({"via": "mcp", **args})
-                with open(os.path.join(home, "store"), "a") as f:
-                    f.write(json.dumps({"content": args["content"]}) + "\\n")
+                rows = stored()
+                store(rows + [{"id": len(rows) + 1000, "content": args["content"]}])
                 answer = {"id": "u1", "entry_number": 1}
                 if flag("mcp-hangs"):
                     time.sleep(60)
@@ -79,6 +86,20 @@ if flag("cli-fails"):
     sys.exit(1)
 record({"via": "cli", "argv": sys.argv[1:]})
 """.replace("EXPORT_FILLER", str(EXPORT_FILLER)).replace("PIPE_CUT_BYTES", str(PIPE_CUT_BYTES))
+FAKE_CLAUDE = """#!/usr/bin/env python3
+import json, os, sys
+root = ROOT
+def flag(name):
+    return os.path.exists(os.path.join(root, name))
+prompt = sys.stdin.read()
+with open(os.path.join(root, "writer-calls"), "a") as f:
+    f.write(json.dumps({"argv": sys.argv[1:], "env": os.environ.get("FLAGRARE_CAREER_WRITER"), "prompt": prompt}) + "\\n")
+if flag("writer-fails"):
+    sys.exit(1)
+facts = [json.loads(line) for line in prompt.splitlines() if line.startswith('{"id"')]
+print("Here they are:")
+print(json.dumps({fact["id"]: fact["fact"] + " (rewritten)" for fact in facts}))
+"""
 PLAIN_PATH = "/usr/bin:/bin"
 
 
@@ -100,6 +121,17 @@ class CareerHome:
         cli.parent.mkdir(parents=True)
         cli.write_text(FAKE_CLI)
         cli.chmod(0o755)
+        self.install_writer()
+
+    def install_writer(self) -> None:
+        writer = self.root / ".local" / "bin" / "claude"
+        writer.parent.mkdir(parents=True, exist_ok=True)
+        writer.write_text(FAKE_CLAUDE.replace("ROOT", repr(str(self.root))))
+        writer.chmod(0o755)
+
+    def writer_calls(self) -> list[dict]:
+        path = self.root / "writer-calls"
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.is_file() else []
 
     def flag(self, name: str, text: str = "") -> None:
         (self.root / name).write_text(text)
@@ -263,7 +295,7 @@ class ResumancerEntries(Base):
         backup.mirror(str(self.home.root))
         by_type = {call["type"]: call for call in self.home.calls()}
         self.assertNotIn("created_at", by_type["goal"])
-        self.assertEqual(by_type["goal"]["content"], "Reach Senior Engineer")
+        self.assertEqual(by_type["goal"]["content"], "Reach Senior Engineer (rewritten)")
         self.assertNotIn("created_at", by_type["impact"])
         self.assertTrue(by_type["impact"]["content"].startswith("2026-02-31: Fixed the flaky build"))
 
@@ -303,6 +335,75 @@ class ResumancerEntries(Base):
         self.home.write("contributions.log.md", LOG + f"- 2026-10-05 | {HELP}#2 | Reviewed the cache design | behavior: influence\n")
         backup.mirror(str(self.home.root))
         self.assertEqual([c["type"] for c in self.home.calls()], ["impact"])
+
+
+class EntryWriting(Base):
+    def test_given_career_notes_when_mirrored_then_resumancer_gets_the_rewritten_entries_never_the_raw_notes(self):
+        self.home.full()
+        self.home.install_cli()
+        backup.mirror(str(self.home.root))
+        contents = [call["content"] for call in self.home.calls()]
+        self.assertEqual(len(contents), 5)
+        self.assertTrue(all(content.endswith("(rewritten)") for content in contents))
+
+    def test_given_the_writer_fails_when_mirrored_then_nothing_is_sent_and_every_entry_stays_pending(self):
+        self.home.full()
+        self.home.install_cli()
+        self.home.flag("writer-fails")
+        report = backup.mirror(str(self.home.root))
+        self.assertEqual((report["sent"], report["failed"]), (0, 5))
+        self.assertIn("writer", report["error"])
+        self.assertEqual(self.home.calls(), [])
+        self.assertEqual(len(backup.pending(str(self.home.root))), 5)
+
+    def test_given_no_writer_installed_when_mirrored_then_nothing_is_sent(self):
+        self.home.full()
+        self.home.install_cli()
+        (self.home.root / ".local" / "bin" / "claude").unlink()
+        self.assertEqual(backup.mirror(str(self.home.root))["sent"], 0)
+        self.assertEqual(self.home.calls(), [])
+
+    def test_given_entries_written_for_a_preview_when_mirrored_then_only_the_others_are_written(self):
+        self.home.full()
+        self.home.install_cli()
+        shown = backup.preview(str(self.home.root))
+        backup.mirror(str(self.home.root))
+        last_prompt = self.home.writer_calls()[-1]["prompt"]
+        self.assertEqual(last_prompt.count('{"id"'), 5 - len(shown["entries"]))
+
+    def test_given_an_about_line_when_entries_are_written_then_the_writer_runs_alone_with_that_context(self):
+        self.home.full()
+        self.home.install_cli()
+        self.home.config({"resumancer": {"about": "I build food ordering for a fitness app."}})
+        backup.mirror(str(self.home.root))
+        call = self.home.writer_calls()[0]
+        self.assertIn("I build food ordering for a fitness app.", call["prompt"])
+        self.assertEqual(call["env"], "1")
+        self.assertIn(json.dumps({"disableAllHooks": True}), call["argv"])
+        self.assertEqual(call["argv"][call["argv"].index("--model") + 1], "sonnet")
+
+    def test_given_pending_entries_when_previewed_then_it_shows_the_rewrites_and_sends_nothing(self):
+        self.home.full()
+        self.home.install_cli()
+        shown = backup.preview(str(self.home.root))
+        self.assertEqual(len(shown["entries"]), backup.PREVIEW_COUNT)
+        self.assertTrue(all(item["entry"].endswith("(rewritten)") for item in shown["entries"]))
+        self.assertEqual(self.home.calls(), [])
+        self.assertEqual(len(backup.pending(str(self.home.root))), 5)
+
+    def test_given_entries_sent_as_raw_notes_when_rewritten_then_they_are_replaced_and_edited_ones_stay(self):
+        self.home.full()
+        self.home.install_cli()
+        raw = [planned["content"] for planned in backup.pending(str(self.home.root))]
+        rows = [{"id": number, "content": content} for number, content in enumerate(raw + ["My own edited entry"])]
+        (self.home.root / "store").write_text("".join(json.dumps(row) + "\n" for row in rows))
+        backup.mirror(str(self.home.root), mark_only=True)
+        report = backup.rewrite(str(self.home.root))
+        self.assertEqual((report["taken_back"], report["then"]["sent"]), (5, 5))
+        left = self.home.stored()
+        self.assertEqual(len(left), 6)
+        self.assertIn("My own edited entry", left)
+        self.assertFalse(set(raw) & set(left))
 
 
 class BackupSync(Base):
@@ -487,6 +588,12 @@ class StopHook(Base):
 
     def test_given_nothing_configured_when_the_hook_runs_then_no_background_sync_starts(self):
         with mock.patch.object(backup.subprocess, "Popen") as popen:
+            backup.hook(str(self.home.root))
+        popen.assert_not_called()
+
+    def test_given_the_hook_runs_inside_the_entry_writer_when_called_then_no_sync_starts(self):
+        self.home.config({"backup": {"repo_dir": str(self.remote_and_clone())}})
+        with mock.patch.dict(os.environ, {backup.WRITER_ENV: "1"}), mock.patch("subprocess.Popen") as popen:
             backup.hook(str(self.home.root))
         popen.assert_not_called()
 

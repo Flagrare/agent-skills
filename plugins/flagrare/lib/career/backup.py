@@ -11,7 +11,9 @@ Commands:
   status                 what is set up, as JSON
   check-repo <dir>       whether <dir> is a git clone with a private remote, as JSON
   mirror-plan            the Resumancer entries not sent yet, as JSON
+  preview [--count N]    the first N of them as the entry writer rewrites them, as JSON
   mirror [--mark-only]   send them (or only record them as sent, to skip a backfill)
+  rewrite                take back the entries sent as raw notes and send them rewritten
   hook                   the Stop hook: returns at once, then mirrors and syncs in the background
   sync                   mirror and sync now, in the foreground
   restore                copy career files from the backup that are missing here (never overwrites)
@@ -38,6 +40,14 @@ from pathlib import Path
 import career_state
 
 SENT_FILE = "resumancer-sent.json"
+TEXT_FILE = "resumancer-text.json"
+WRITER_PROMPT = Path(__file__).resolve().parent / "resumancer-writer.md"
+# Set for the writer's own session, so its Stop hook does not start another mirror.
+WRITER_ENV = "FLAGRARE_CAREER_WRITER"
+WRITER_MODEL = "sonnet"
+WRITER_BATCH = 15
+WRITER_TIMEOUT_SECONDS = 300
+PREVIEW_COUNT = 3
 MIRROR_LOCK_DIR = ".resumancer-mirror.lock"
 LOCK_DIR = ".sync.lock"
 LOG_FILE = ".sync.log"
@@ -214,10 +224,67 @@ def load_sent(home: str) -> set[str]:
 
 
 def save_sent(home: str, sent: set[str]) -> None:
-    path = sent_path(home)
+    save_json(sent_path(home), {"sent": sorted(sent)})
+
+
+def text_path(home: str) -> Path:
+    return Path(career_state.paths(home)["career_dir"]) / TEXT_FILE
+
+
+class EntryWriter:
+    """Rewrites raw career notes as entries that stand alone, through a headless Claude session."""
+
+    def __init__(self, home: str, config: dict):
+        self.home = home
+        self.settings = block(config, "skills", "career", "resumancer")
+        self.saved = read_json(str(text_path(home)), {})
+        if not isinstance(self.saved, dict):
+            self.saved = {}
+
+    def command(self) -> list[str] | None:
+        custom = self.settings.get("writer")
+        if isinstance(custom, list) and custom:
+            return [str(part) for part in custom]
+        claude = shutil.which("claude") or str(Path(self.home) / ".local" / "bin" / "claude")
+        if not os.access(claude, os.X_OK):
+            return None
+        return [claude, "-p", "--model", str(self.settings.get("model") or WRITER_MODEL), "--tools", "",
+                "--no-session-persistence", "--settings", json.dumps({"disableAllHooks": True})]
+
+    def texts(self, planned: list[dict]) -> dict[str, str]:
+        missing = [item for item in planned if not self.saved.get(item["key"])]
+        command = self.command() if missing else None
+        for start in range(0, len(missing) if command else 0, WRITER_BATCH):
+            self.saved.update(self.write(command, missing[start:start + WRITER_BATCH]))
+            save_json(text_path(self.home), self.saved)
+        return {item["key"]: self.saved[item["key"]] for item in planned if self.saved.get(item["key"])}
+
+    def write(self, command: list[str], batch: list[dict]) -> dict[str, str]:
+        facts = "\n".join(json.dumps({"id": item["key"], "type": item["type"], "fact": item["content"]},
+                                     ensure_ascii=False) for item in batch)
+        prompt = WRITER_PROMPT.read_text(encoding="utf-8").replace(
+            "{about}", str(self.settings.get("about") or "Not given.")).replace("{facts}", facts)
+        try:
+            completed = subprocess.run(command, input=prompt, capture_output=True, text=True,
+                                       timeout=WRITER_TIMEOUT_SECONDS, cwd=tempfile.gettempdir(),
+                                       env={**os.environ, WRITER_ENV: "1"})
+        except (OSError, subprocess.TimeoutExpired):
+            return {}
+        if completed.returncode != 0 or "{" not in completed.stdout:
+            return {}
+        try:
+            answer, _ = json.JSONDecoder().raw_decode(completed.stdout[completed.stdout.index("{"):])
+        except ValueError:
+            return {}
+        wanted = {item["key"] for item in batch}
+        return {key: text.strip() for key, text in answer.items()
+                if key in wanted and isinstance(text, str) and text.strip()} if isinstance(answer, dict) else {}
+
+
+def save_json(path: Path, value) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"sent": sorted(sent)}, indent=2) + "\n", encoding="utf-8")
+    tmp.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     os.replace(tmp, path)
 
 
@@ -310,13 +377,20 @@ class McpSession:
 
     def already_has(self, content: str) -> bool:
         # An entry whose answer timed out may still have been saved: look before sending it again.
+        return bool(self.find(content))
+
+    def find(self, content: str) -> list[dict]:
         found = self.call_tool("search_entries", {"query": content})
-        return isinstance(found, list) and any(isinstance(row, dict) and row.get("content") == content
-                                               for row in found)
+        return [row for row in found if isinstance(row, dict) and row.get("content") == content] \
+            if isinstance(found, list) else []
+
+    def delete(self, entry_id: str) -> bool:
+        reply = self.call_tool("delete_entry", {"id": entry_id})
+        return isinstance(reply, dict) and reply.get("success") is True
 
     def add(self, planned: dict) -> bool:
         when = created_at_ms(planned.get("date"))
-        content = planned["content"] if when is not None else dated_content(planned)
+        content = (planned["content"] if when is not None else dated_content(planned)).strip()
         if self.already_has(content):
             return True
         # Never send "public": true. Entries stay private.
@@ -399,12 +473,18 @@ def mirror_unlocked(home: str, mark_only: bool, lock: Path) -> dict:
     save_sent(home, sent)
     if not todo:
         return {"sent": 0, "failed": 0, "marked_only": mark_only, "via": None}
+    # Raw notes never go to Resumancer: an entry with no rewritten text waits for the writer.
+    written = {} if mark_only else EntryWriter(home, load_config(home)).texts(todo)
     sender = open_sender(binary, home, mark_only)
     report = {"sent": 0, "failed": 0, "marked_only": mark_only, "via": sender.name}
     try:
         for index, planned in enumerate(todo):
+            if not mark_only and planned["key"] not in written:
+                report["failed"] += 1
+                report["error"] = "the entry writer gave no text for some entries; they stay pending"
+                continue
             try:
-                delivered = sender.add(planned)
+                delivered = sender.add(planned if mark_only else {**planned, "content": written[planned["key"]]})
             except McpBroken as broken:
                 report["failed"] += len(todo) - index
                 report["error"] = str(broken)
@@ -420,6 +500,50 @@ def mirror_unlocked(home: str, mark_only: bool, lock: Path) -> dict:
     finally:
         sender.close()
     return report
+
+
+def rewrite(home: str) -> dict:
+    """Takes back each entry that was sent as its raw note, so the next mirror sends it rewritten."""
+    lock = sent_path(home).parent / MIRROR_LOCK_DIR
+    binary = resumancer_bin(home)
+    if not binary:
+        return {"taken_back": 0, "error": "resumancer not found"}
+    try:
+        if not take_lock(lock):
+            return {"taken_back": 0, "skipped": "another mirror is running"}
+    except PermissionError:
+        return {"taken_back": 0, "error": f"can't write {lock.parent}: run this outside the sandbox"}
+    try:
+        session = McpSession.open(binary, home)
+        if not session:
+            return {"taken_back": 0, "error": "this Resumancer has no MCP server"}
+        sent, taken_back = load_sent(home), 0
+        try:
+            for planned in planned_entries(home):
+                if planned["key"] not in sent:
+                    continue
+                # Only an exact copy of the raw note is deleted: an entry the user edited stays.
+                raw = [row for text in {planned["content"].strip(), dated_content(planned).strip()}
+                       for row in session.find(text)]
+                if raw and all(session.delete(str(row.get("id"))) for row in raw):
+                    sent.discard(planned["key"])
+                    save_sent(home, sent)
+                    taken_back += 1
+        except McpBroken as broken:
+            return {"taken_back": taken_back, "error": str(broken)}
+        finally:
+            session.close()
+    finally:
+        release_lock(lock)
+    return {"taken_back": taken_back, "then": mirror(home)}
+
+
+def preview(home: str, count: int = PREVIEW_COUNT) -> dict:
+    todo = pending(home)[:count]
+    written = EntryWriter(home, load_config(home)).texts(todo)
+    return {"entries": [{"type": item["type"], "note": item["content"], "entry": written.get(item["key"])}
+                        for item in todo],
+            "writer": "ok" if len(written) == len(todo) else "no text from the entry writer"}
 
 
 def export_json(home: str) -> str | None:
@@ -602,6 +726,8 @@ def sync(home: str) -> dict:
 
 
 def hook(home: str) -> None:
+    if os.environ.get(WRITER_ENV):
+        return
     config = load_config(home)
     if not repo_dir(config, home) and not resumancer_on(config):
         return
@@ -639,6 +765,9 @@ def main(argv: list[str] | None = None) -> int:
     check = commands.add_parser("check-repo")
     check.add_argument("dir")
     commands.add_parser("mirror-plan")
+    preview_cmd = commands.add_parser("preview")
+    preview_cmd.add_argument("--count", type=int, default=PREVIEW_COUNT)
+    commands.add_parser("rewrite")
     mirror_cmd = commands.add_parser("mirror")
     mirror_cmd.add_argument("--mark-only", action="store_true")
     commands.add_parser("hook")
@@ -658,8 +787,12 @@ def main(argv: list[str] | None = None) -> int:
         output = check_repo(Path(os.path.expanduser(args.dir)))
     elif args.command == "mirror-plan":
         output = mirror_plan(args.home)
+    elif args.command == "preview":
+        output = preview(args.home, args.count)
     elif args.command == "mirror":
         output = mirror(args.home, args.mark_only)
+    elif args.command == "rewrite":
+        output = rewrite(args.home)
     elif args.command == "restore":
         output = restore(args.home)
     else:

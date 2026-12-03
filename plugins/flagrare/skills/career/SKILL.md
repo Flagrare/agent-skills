@@ -100,6 +100,7 @@ Both are optional and run on their own once set up: the plugin's Stop hook calls
 
 - **Backup:** copies the career folder (and the board's `data.json`, plus the Resumancer export when that is on) into a private git repo the user owns, then commits and pushes only when something changed. It never deletes a file from the backup, so a new or half-restored laptop can't erase it. When the backup was pushed from another machine, it rebases and pushes again. Errors go to `.sync.log` in that repo.
 - **Resumancer:** when the [Resumancer](https://resumancer.com) CLI is installed, each career fact also becomes a Resumancer entry, once: a log entry for the user's own project is a `build`, any other log entry (help, reviews, unblocking someone) and a measured result is an `impact`, and the project the user owns and the promotion target are `goal`s. Entries are private and tagged `career`. Entries keep the date they happened, through Resumancer's own MCP server (`resumancer mcp`, which takes a `created_at`). A measured result takes the date of its latest check. Before each entry, the MCP server is searched for the same text, so an entry is never created twice, even when an answer timed out. An older Resumancer without the MCP server gets the CLI instead, which can't set a date, so there the date goes at the start of the text. Reflections are not created: the user writes those in Resumancer.
+- **Entry writer:** a career fact is a note written for the promotion packet: links, ticket ids, team names and internal jargon. A Resumancer entry is a brag-sheet entry the user rereads alone, months later, and copies into a CV. So the raw note is never sent: a headless Claude session (`claude -p --model sonnet`, no tools, hooks off) rewrites each fact first, with the rules in `lib/career/resumancer-writer.md`. Each entry stands alone, in the first person and plain words, with the problem, what the user did, the result with its numbers, and the skill it shows; no names, links, ids or insider words. The rewrites are kept in `resumancer-text.json`, so each fact is written once. When the writer gives no text (Claude Code missing, an error), the entry stays pending and the next run tries again. Optional settings under `skills.career.resumancer`: `about` (one or two lines on the user's job, so the writer can explain context), `model` (default `sonnet`) and `writer` (a full command to use instead).
 
 Step 1 runs `python3 <plugin root>/lib/career/backup.py status`. Offer each missing piece once (save the refusal as `skills.career.backup_declined_at` or `skills.career.resumancer_declined_at` in `config.json`, and do not ask again for 90 days). Never offer in a scheduled run.
 
@@ -113,9 +114,12 @@ To set up the backup:
 
 To turn on Resumancer:
 
-1. Run `backup.py mirror-plan` and tell the user how many entries it would create, by type.
-2. Ask whether to add them all now, each with its real date, or only new ones from now on.
-3. Save `skills.career.resumancer.enabled: true`. Then run `backup.py mirror` for all now, or `backup.py mirror --mark-only` for only new ones. Run it outside the sandbox: it writes under `~/.claude/skills`, and it says so in `error` when it can't.
+1. Run `backup.py mirror-plan` and tell the user how many entries it would create, by type. Ask for one or two lines on their job, and save them as `skills.career.resumancer.about`.
+2. Run `backup.py preview` and show the user each raw note next to its rewritten entry. Adjust `about` until they like the entries.
+3. Ask whether to add them all now, each with its real date, or only new ones from now on.
+4. Save `skills.career.resumancer.enabled: true`. Then run `backup.py mirror` for all now, or `backup.py mirror --mark-only` for only new ones. Run it outside the sandbox: it writes under `~/.claude/skills`, and it says so in `error` when it can't.
+
+Entries sent before the entry writer existed went over as raw notes. `backup.py rewrite` takes them back and sends them rewritten: it deletes only an entry whose text is still exactly the raw note, so an entry the user edited stays. Ask before running it, and say how many entries it will replace.
 
 ## Setting up a recurring run
 
