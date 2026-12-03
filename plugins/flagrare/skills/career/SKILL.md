@@ -33,7 +33,7 @@ Decide this first, and say it in the digest header.
 
 ### 1. Load state
 
-First anchor the clock the way `/flagrare:impact-scan` step 0 describes: run `date '+%Y-%m-%d %a %H:%M %Z'`, keep it as **now**, use its date as `--today` for every script, put it in the digest header, and pass it in the arguments of every skill this run calls (`now: <value>`), so all of them judge dates the same way. Then run `python3 <plugin root>/lib/career/career_state.py plan --home "$HOME"` and apply each `write` action with the Write tool, reading the target first if it exists. **Never delete anything.** Then run `coordinator.py due`. In an interactive run, also run `backup.py status` and offer what is missing (see [Backup and Resumancer](#backup-and-resumancer)).
+First anchor the clock the way `/flagrare:impact-scan` step 0 describes: run `date '+%Y-%m-%d %a %H:%M %Z'`, keep it as **now**, use its date as `--today` for every script, put it in the digest header, and pass it in the arguments of every skill this run calls (`now: <value>`), so all of them judge dates the same way. Then run `python3 <plugin root>/lib/career/career_state.py plan --home "$HOME"` and apply each `write` action with the Write tool, reading the target first if it exists. **Never delete anything.** Then run `coordinator.py record` and handle it as [Where the record starts](#where-the-record-starts) says, then `coordinator.py due`. In an interactive run, also run `backup.py status` and offer what is missing (see [Backup and Resumancer](#backup-and-resumancer)).
 
 ### 2. Run what is due, in order
 
@@ -93,6 +93,18 @@ Rebuild the board once, after everything else: update `<board dir>/data.json` wi
 The page also has search and filters, foldable panels, keyboard shortcuts, "new since your last visit" marks and "Tell Claude" buttons that copy a sentence for the user to paste into chat; impact-scan describes how to handle those sentences.
 
 The page itself warns when its scan is two or more days old. If no board folder is configured: interactive, ask once where it should live (default `~/career-board`) and save it as `skills.career.board.dir`; scheduled, skip the board and say so in the caveat line. If the sandbox blocks the write, rerun the build outside it; if the build fails, say so in the caveat line.
+
+## Where the record starts
+
+A career record that starts the day the skills were installed misses everything before: the projects the user led, the design docs they wrote, the incidents they ran. Brag documents, promotion packets and the Resumancer mirror then show a few weeks of work as if it were the whole story. So the record has a chosen start, and the time between that start and the first evidence gets backfilled.
+
+`coordinator.py record` returns `needs`:
+
+- **`ask`** (no start chosen yet). Interactive: before anything else in the run, ask once, with `AskUserQuestion`, from when the career record should start. Offer three options: **since I joined** (recommended), **since a date I pick**, **from today**. For "since I joined", find the join date yourself before asking the user for it: the user's first authored pull request in the organization (`gh api "search/issues?q=org:<org>+is:pr+author:<login>&sort=created&order=asc&per_page=1"`), their first message in the team chat, the contract start in the HR tool, or the hire date in the promotion map. Show the date found and its source, and let the user correct it. Save the answer as `skills.career.record.start` (`YYYY-MM-DD`; "from today" saves today's date) in `config.json`. Scheduled: list it under Needs you, once.
+- **`backfill`**: the record starts before the first evidence. `window` gives the dates to cover. Interactive: say how many months are missing and offer to backfill now; it is long (often an hour or more for a year) and saves as it goes. On yes, run `/flagrare:impact-timeline` for the window with `called by /flagrare:career, backfill`: besides its timeline, it writes one fact per project the user led and per notable moment into `career/history.json` (shape in `lib/career/STATE.md`). When it finishes, save `skills.career.record.backfilled_from` as the window's start. Scheduled: list it under Needs you.
+- **`null`**: nothing to do.
+
+Facts in `history.json` feed everything that reads the career record: `/flagrare:brag-doc` and `/flagrare:promotion` read them as evidence, and the Resumancer mirror sends each as an entry with its real date.
 
 ## Backup and Resumancer
 

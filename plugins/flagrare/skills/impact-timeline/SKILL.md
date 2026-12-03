@@ -93,6 +93,16 @@ Finish by:
 
 The same workflow collapses gracefully: Phase 1 scopes its searches to the window, Phase 2 runs once, Phase 3's bulk queries scope to the window, Phase 5's tenure synthesis is skipped (end with the month's "Measured by" block instead). Everything else, including the honesty rules and the org-context query, applies unchanged.
 
+## Backfilling the career record
+
+When called by `/flagrare:career` for a backfill (`called by /flagrare:career, backfill`, with a window), run the same phases for that window, and also write each finding to `~/.claude/skills/flagrare/career/history.json` as it is confirmed, month by month, so a stopped run keeps what it found. Each fact is one object, `{"date": "YYYY-MM-DD", "type": "build" | "impact", "note": "...", "links": ["..."]}`:
+
+- One `build` fact per project the user led, designed or built (not per pull request), dated at its launch, design review or last merge: their role (led it, proposed it, wrote the design doc, built a spike), its scope and its outcome with the numbers and their source.
+- One `impact` fact per notable moment: an incident they led, an investigation, a review that changed an outcome, someone they unblocked or mentored, a demo, a process they introduced, praise from their manager or peers.
+- `note` is dense and factual, with every specific the sources give and the attribution caveats (a squad outcome is said to be one). Other steps rewrite it for their readers, so keep precision.
+
+Read the file first and append: never rewrite or drop a fact already there.
+
 ## Refreshing an existing timeline
 
 When asked to update ("more work happened since"), re-pull the enumeration TSVs, diff against the saved ones for new/newly-merged PRs, run the tracker completed-range query for the gap window only, and edit the affected month sections and summary stats in place. Do not re-run the full year.

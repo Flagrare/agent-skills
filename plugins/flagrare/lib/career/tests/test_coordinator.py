@@ -313,3 +313,37 @@ class Cli(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Record(unittest.TestCase):
+    def config(self, home: str, record: dict | None) -> None:
+        write(Path(home), ".claude/skills/flagrare/config.json", {"skills": {"career": {"record": record} if record else {}}})
+
+    def test_given_no_start_chosen_when_checked_then_the_user_is_asked(self):
+        with tempfile.TemporaryDirectory() as d:
+            write(Path(d), f"{CAREER}/contributions.log.md", log("- 2026-09-25 | https://x/1 | Reviewed a PR | behavior: influence"))
+            self.assertEqual((co.record(d, "2026-12-03")["needs"], co.record(d, "2026-12-03")["first_evidence"]),
+                             ("ask", "2026-09-25"))
+
+    def test_given_a_start_before_the_first_evidence_when_checked_then_the_gap_needs_a_backfill(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.config(d, {"start": "2025-09-01"})
+            write(Path(d), f"{CAREER}/contributions.log.md", log("- 2026-09-25 | https://x/1 | Reviewed a PR | behavior: influence"))
+            got = co.record(d, "2026-12-03")
+            self.assertEqual((got["needs"], got["window"]), ("backfill", {"from": "2025-09-01", "to": "2026-09-24"}))
+
+    def test_given_the_gap_was_backfilled_when_checked_then_nothing_is_needed(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.config(d, {"start": "2025-09-01", "backfilled_from": "2025-09-01"})
+            self.assertIsNone(co.record(d, "2026-12-03")["needs"])
+
+    def test_given_history_that_reaches_the_start_when_checked_then_nothing_is_needed(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.config(d, {"start": "2025-09-19"})
+            write(Path(d), f"{CAREER}/history.json", [{"date": "2025-09-19", "type": "build", "note": "First PR"}])
+            self.assertIsNone(co.record(d, "2026-12-03")["needs"])
+
+    def test_given_a_start_of_today_with_no_evidence_when_checked_then_nothing_is_needed(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.config(d, {"start": "2026-12-03"})
+            self.assertIsNone(co.record(d, "2026-12-03")["needs"])

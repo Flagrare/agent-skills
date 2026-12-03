@@ -43,6 +43,7 @@ import career_state
 
 SENT_FILE = "resumancer-sent.json"
 TEXT_FILE = "resumancer-text.json"
+HISTORY_FILE = "history.json"
 WRITER_PROMPT = Path(__file__).resolve().parent / "resumancer-writer.md"
 # Set for the writer's own session, so its Stop hook does not start another mirror.
 WRITER_ENV = "FLAGRARE_CAREER_WRITER"
@@ -176,6 +177,18 @@ def log_entries(home: str, paths: dict) -> list[dict]:
     return entries
 
 
+def history_entries(home: str) -> list[dict]:
+    """Facts from before the career log existed, backfilled once: [{"date", "type", "note", "links"}]."""
+    entries = []
+    for fact in read_json(str(Path(career_state.paths(home)["career_dir"]) / HISTORY_FILE), []) or []:
+        if not isinstance(fact, dict) or fact.get("type") not in ENTRY_TYPES or not str(fact.get("note", "")).strip():
+            continue
+        note = " ".join([str(fact["note"]).strip()] + [str(link) for link in fact.get("links") or []])
+        entries.append(entry("history:" + digest(f"{fact.get('date')}|{fact['note']}"), fact["type"], note,
+                             fact.get("date")))
+    return entries
+
+
 def measured_on(measurement: dict) -> str | None:
     # updated_at moves with every later edit, so it is the last choice.
     checked = [check.get("done_at") for check in measurement.get("checks") or []
@@ -240,7 +253,7 @@ def goal_entries(paths: dict) -> list[dict]:
 
 def planned_entries(home: str) -> list[dict]:
     paths = career_state.paths(home)
-    entries = log_entries(home, paths) + measurement_entries(paths) + goal_entries(paths)
+    entries = log_entries(home, paths) + history_entries(home) + measurement_entries(paths) + goal_entries(paths)
     # An empty message makes the Resumancer CLI open an editor and wait, which would hang the hook.
     return [planned for planned in entries if planned["content"].strip()]
 

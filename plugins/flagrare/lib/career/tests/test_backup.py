@@ -474,6 +474,23 @@ class WriterRuleCheck(Base):
         self.assertEqual(len(self.home.writer_calls()), 2)
 
 
+class HistoryBackfill(Base):
+    def test_given_backfilled_history_when_mirrored_then_each_fact_goes_over_once_with_its_date_in_order(self):
+        self.home.write("contributions.log.md", f"- 2026-10-01 | {OWN} | Shipped the export page | behavior: ownership\n")
+        self.home.write("history.json", [
+            {"date": "2025-11-03", "type": "build", "note": "Led the checkout redesign", "links": ["https://x/pr/1"]},
+            {"date": "2025-09-20", "type": "impact", "note": "Unblocked the data team", "links": []},
+            {"date": "2025-10-01", "type": "nonsense", "note": "Ignored"},
+            {"date": "2025-10-02", "type": "build", "note": "  "}])
+        self.home.install_cli()
+        backup.mirror(str(self.home.root))
+        calls = self.home.calls()
+        self.assertEqual([call["content"].split(" ")[0] for call in calls], ["Unblocked", "Led", "Shipped"])
+        self.assertIn("https://x/pr/1", calls[1]["content"])
+        self.assertEqual(calls[0]["created_at"], backup.created_at_ms("2025-09-20"))
+        self.assertEqual(backup.mirror(str(self.home.root))["sent"], 0)
+
+
 class BackupSync(Base):
     def test_given_a_backup_repo_when_synced_then_career_board_and_resumancer_reach_the_remote(self):
         self.home.full()

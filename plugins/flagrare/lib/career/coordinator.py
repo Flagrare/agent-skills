@@ -25,6 +25,7 @@ BALANCE_WINDOW_DAYS = 30
 BALANCE_MIN_CONTRIBUTIONS = 3
 READINESS_STRONG = 3
 NEEDS_USER = {"target", "people", "manager_questions"}
+ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 LOG_ENTRY = re.compile(r"- (\d{4}-\d{2}-\d{2}) \|.*?(?:\| row: (\S+))?$")
 
 
@@ -226,6 +227,34 @@ def measure(home: str, today: str) -> dict:
         return {"error": f"{measurements.file_path(home)} has an entry that could not be read ({exc})"}
 
 
+def _history_dates(home: str) -> list[str]:
+    facts = _load(str(Path(career_state.paths(home)["career_dir"]) / "history.json"))
+    return [str(f["date"]) for f in facts or [] if isinstance(f, dict) and ISO_DAY.match(str(f.get("date", "")))] \
+        if isinstance(facts, list) else []
+
+
+def record(home: str, today: str) -> dict:
+    """Where the career record starts, and whether the time before the first evidence still needs a backfill.
+
+    `skills.career.record` in config.json holds `start` (the date the user chose: when they joined, a date, or the
+    day they set this up) and `backfilled_from` (how far back a backfill has already gone)."""
+    config = _load(career_state.paths(home)["config"])
+    chosen = ((config or {}).get("skills", {}).get("career", {}) or {}).get("record", {}) if isinstance(config, dict) else {}
+    chosen = chosen if isinstance(chosen, dict) else {}
+    start = str(chosen.get("start") or "")
+    evidence = sorted([d for d, _ in _log(home)] + _history_dates(home))
+    first = evidence[0] if evidence else None
+    if not ISO_DAY.match(start):
+        return {"needs": "ask", "start": None, "first_evidence": first,
+                "why": "nobody chose yet from when the career record should start"}
+    covered = min(d for d in (str(chosen.get("backfilled_from") or ""), first or "", today) if ISO_DAY.match(d))
+    if start < covered:
+        until = (date.fromisoformat(covered) - timedelta(days=1)).isoformat()
+        return {"needs": "backfill", "start": start, "first_evidence": first, "window": {"from": start, "to": until},
+                "why": f"the record starts {start} but evidence begins {covered}"}
+    return {"needs": None, "start": start, "first_evidence": first}
+
+
 def board(home: str, today: str) -> dict:
     """What the board adds to data.json: the initiative card (with the candidates still waiting for a decision), the promotion and packet panels, row coverage and the weekly trend."""
     ctx = initiatives.context(home, today)["initiatives"]
@@ -239,7 +268,7 @@ def board(home: str, today: str) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Read-only inputs for /flagrare:career.")
-    parser.add_argument("command", choices=["due", "balance", "readiness", "map", "board", "trend", "assessment"])
+    parser.add_argument("command", choices=["due", "balance", "readiness", "map", "board", "trend", "assessment", "record"])
     parser.add_argument("--home", default=str(Path.home()))
     parser.add_argument("--today", required=True)
     args = parser.parse_args()
@@ -255,6 +284,7 @@ def main() -> None:
         "board": lambda: board(args.home, args.today),
         "trend": lambda: trend(args.home, args.today),
         "assessment": lambda: assessment_summary(args.home, args.today),
+        "record": lambda: record(args.home, args.today),
     }[args.command]()
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
