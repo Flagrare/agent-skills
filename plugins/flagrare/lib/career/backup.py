@@ -13,7 +13,8 @@ Commands:
   mirror-plan            the Resumancer entries not sent yet, as JSON
   preview [--count N]    the first N of them as the entry writer rewrites them, as JSON
   mirror [--mark-only]   send them (or only record them as sent, to skip a backfill)
-  rewrite                take back the entries sent as raw notes and send them rewritten
+  rewrite [--type T]     take back the entries the mirror sent and send them again in date order;
+                         --type T also has the writer write that type again
   hook                   the Stop hook: returns at once, then mirrors and syncs in the background
   sync                   mirror and sync now, in the foreground
   restore                copy career files from the backup that are missing here (never overwrites)
@@ -192,18 +193,44 @@ def measurement_entries(paths: dict) -> list[dict]:
     return entries
 
 
+# A goal is read alone too, so it carries what it is for, where it stands and how it will be judged.
+INITIATIVE_DETAILS = (("metric", "Measured by"), ("problem", "Problem"), ("hypothesis", "Bet"),
+                      ("baseline", "Starting point"), ("target", "Target"), ("by", "Deadline"),
+                      ("lever", "My part"), ("owner_check", "How it became mine"))
+PROMOTION_DETAILS = (("current_level", "Current level"), ("cycle", "Promotion cycle"), ("why", "Why I want it"),
+                     ("more_of", "Work I want more of"), ("less_of", "Work I want less of"))
+
+
+def plain(value) -> str:
+    if isinstance(value, dict):
+        value = value.get("value")
+    if isinstance(value, list):
+        value = "; ".join(str(item) for item in value if item)
+    return str(value).strip() if value not in (None, "") else ""
+
+
+def with_details(head: str, source: dict, details: tuple) -> str:
+    parts = [f"{label}: {plain(source.get(field))}" for field, label in details if plain(source.get(field))]
+    return ". ".join([head] + parts)
+
+
 def goal_entries(paths: dict) -> list[dict]:
     entries = []
     for initiative in read_json(paths["initiatives"], []) or []:
         if not isinstance(initiative, dict) or initiative.get("status") != "active":
             continue
-        proposal = initiative.get("proposal") or {}
-        detail = proposal.get("metric") or proposal.get("problem") or ""
-        text = f"Own {initiative.get('title', initiative.get('id'))}" + (f". Measured by: {detail}" if detail else "")
+        text = with_details(f"Own {initiative.get('title', initiative.get('id'))}",
+                            initiative.get("proposal") or {}, INITIATIVE_DETAILS)
         entries.append(entry(f"initiative:{initiative.get('id')}", GOAL, text, initiative.get("active_at")))
-    target = block(read_json(paths["map_json"], {}), "target", "target_level").get("value")
+    target_block = block(read_json(paths["map_json"], {}), "target")
+    target = plain(target_block.get("target_level"))
     if target:
-        entries.append(entry("promotion:" + digest(target), GOAL, f"Reach {target}"))
+        text = with_details(f"Reach {target}", target_block, PROMOTION_DETAILS)
+        if plain(target_block.get("level_is_terminal")) == "True":
+            text += ". This is the last promotion on this track"
+        day = (target_block.get("target_level") or {}).get("checked_at") \
+            if isinstance(target_block.get("target_level"), dict) else None
+        entries.append(entry("promotion:" + digest(target), GOAL, text, day))
     return entries
 
 
@@ -240,6 +267,10 @@ class EntryWriter:
         self.saved = read_json(str(text_path(home)), {})
         if not isinstance(self.saved, dict):
             self.saved = {}
+
+    def forget(self, key: str) -> None:
+        if self.saved.pop(key, None) is not None:
+            save_json(text_path(self.home), self.saved)
 
     def command(self) -> list[str] | None:
         custom = self.settings.get("writer")
@@ -290,7 +321,9 @@ def save_json(path: Path, value) -> None:
 
 def pending(home: str) -> list[dict]:
     sent = load_sent(home)
-    return [planned for planned in planned_entries(home) if planned["key"] not in sent]
+    todo = [planned for planned in planned_entries(home) if planned["key"] not in sent]
+    # Resumancer lists entries by entry number, so send the oldest first and the undated last.
+    return sorted(todo, key=lambda planned: created_at_ms(planned.get("date")) or float("inf"))
 
 
 class McpBroken(Exception):
@@ -465,7 +498,7 @@ def mirror(home: str, mark_only: bool = False) -> dict:
 
 def mirror_unlocked(home: str, mark_only: bool, lock: Path) -> dict:
     sent = load_sent(home)
-    todo = [planned for planned in planned_entries(home) if planned["key"] not in sent]
+    todo = pending(home)
     binary = None if mark_only else resumancer_bin(home)
     if not mark_only and not binary:
         return {"sent": 0, "failed": len(todo), "error": "resumancer not found"}
@@ -502,8 +535,10 @@ def mirror_unlocked(home: str, mark_only: bool, lock: Path) -> dict:
     return report
 
 
-def rewrite(home: str) -> dict:
-    """Takes back each entry that was sent as its raw note, so the next mirror sends it rewritten."""
+def rewrite(home: str, types: set[str] | None = None) -> dict:
+    """Takes back entries the mirror sent and sends them again, in date order.
+
+    Text the writer already wrote is reused; with types, those types are written again."""
     lock = sent_path(home).parent / MIRROR_LOCK_DIR
     binary = resumancer_bin(home)
     if not binary:
@@ -518,16 +553,19 @@ def rewrite(home: str) -> dict:
         if not session:
             return {"taken_back": 0, "error": "this Resumancer has no MCP server"}
         sent, taken_back = load_sent(home), 0
+        writer = EntryWriter(home, load_config(home))
         try:
             for planned in planned_entries(home):
-                if planned["key"] not in sent:
+                if planned["key"] not in sent or (types and planned["type"] not in types):
                     continue
-                # Only an exact copy of the raw note is deleted: an entry the user edited stays.
-                raw = [row for text in {planned["content"].strip(), dated_content(planned).strip()}
-                       for row in session.find(text)]
-                if raw and all(session.delete(str(row.get("id"))) for row in raw):
+                # Only an exact copy of what the mirror sent is deleted: an entry the user edited stays.
+                ours = {planned["content"].strip(), dated_content(planned).strip(), writer.saved.get(planned["key"], "")}
+                found = [row for text in ours if text for row in session.find(text)]
+                if found and all(session.delete(str(row.get("id"))) for row in found):
                     sent.discard(planned["key"])
                     save_sent(home, sent)
+                    if types:
+                        writer.forget(planned["key"])
                     taken_back += 1
         except McpBroken as broken:
             return {"taken_back": taken_back, "error": str(broken)}
@@ -767,7 +805,8 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("mirror-plan")
     preview_cmd = commands.add_parser("preview")
     preview_cmd.add_argument("--count", type=int, default=PREVIEW_COUNT)
-    commands.add_parser("rewrite")
+    rewrite_cmd = commands.add_parser("rewrite")
+    rewrite_cmd.add_argument("--type", action="append", choices=ENTRY_TYPES, dest="types")
     mirror_cmd = commands.add_parser("mirror")
     mirror_cmd.add_argument("--mark-only", action="store_true")
     commands.add_parser("hook")
@@ -792,7 +831,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "mirror":
         output = mirror(args.home, args.mark_only)
     elif args.command == "rewrite":
-        output = rewrite(args.home)
+        output = rewrite(args.home, set(args.types) if args.types else None)
     elif args.command == "restore":
         output = restore(args.home)
     else:

@@ -24,6 +24,8 @@ You turn work facts into brag-document entries for a personal career journal. Th
 
 Plain prose, as one paragraph, written the way the owner would tell it to someone outside the company. The type of the fact sets the frame: "build" is something I built or shipped, "impact" is help I gave or a result I measured, "goal" is something I am working toward and starts with "Goal:".
 
+A goal is a commitment I will look back on to see whether I got there, so it needs more than its title. Say what I am aiming for and why it matters (to the people it serves, and to me when the fact says so), where things stand today, how I will know I got there, what my part is, and by when. A deadline in a goal may keep its month and year. A personal reason is written plainly and professionally, the way I would say it to a mentor. When the fact gives only a title, write the plainest true goal it supports, and never invent a reason or a deadline.
+
 Before:
 "Caught on an already-approved StoreInsights PR that a 5xx from the new busy-hours fetch would blank the whole StoreInsights page instead of showing the promised fallback, and that the planned blocked-request check can't detect it"
 

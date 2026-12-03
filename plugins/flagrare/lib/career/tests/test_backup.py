@@ -406,6 +406,60 @@ class EntryWriting(Base):
         self.assertFalse(set(raw) & set(left))
 
 
+class EntryOrderAndGoals(Base):
+    def test_given_facts_from_different_days_when_mirrored_then_they_are_sent_oldest_first_and_undated_last(self):
+        self.home.write("contributions.log.md", f"- 2026-10-05 | {HELP} | Late review | behavior: influence\n"
+                                                f"- 2026-09-01 | {OWN} | Early build | behavior: ownership\n")
+        self.home.write("promotion-map.json", {"target": {"target_level": {"value": "Senior Engineer"}}})
+        self.home.install_cli()
+        backup.mirror(str(self.home.root))
+        order = [call["content"] for call in self.home.calls()]
+        self.assertEqual([content.split(" ")[:2] for content in order],
+                         [["Early", "build"], ["Late", "review"], ["Reach", "Senior"]])
+
+    def test_given_a_promotion_target_with_context_when_planned_then_the_goal_note_carries_it(self):
+        self.home.write("promotion-map.json", {"target": {
+            "target_level": {"value": "Senior Engineer", "checked_at": "2026-09-30"},
+            "current_level": {"value": "Engineer III"}, "cycle": {"value": "January 2027 cycle"},
+            "why": "More say in what gets built", "more_of": ["leading product work end to end"],
+            "level_is_terminal": {"value": True}}})
+        goal = next(p for p in backup.planned_entries(str(self.home.root)) if p["type"] == "goal")
+        for detail in ("Reach Senior Engineer", "Current level: Engineer III", "January 2027 cycle",
+                       "More say in what gets built", "leading product work end to end", "last promotion"):
+            self.assertIn(detail, goal["content"])
+        self.assertEqual(goal["date"], "2026-09-30")
+
+    def test_given_an_initiative_with_a_proposal_when_planned_then_the_goal_note_carries_problem_baseline_and_deadline(self):
+        self.home.write("initiatives.json", [{"id": "ci", "title": "Faster CI", "status": "active", "proposal": {
+            "metric": "median CI minutes", "problem": "CI takes 40 minutes", "baseline": "40 minutes",
+            "by": "2026-11-04", "lever": "I own the build config"}}])
+        goal = next(p for p in backup.planned_entries(str(self.home.root)) if p["type"] == "goal")
+        for detail in ("Own Faster CI", "Measured by: median CI minutes", "Problem: CI takes 40 minutes",
+                       "Starting point: 40 minutes", "Deadline: 2026-11-04", "My part: I own the build config"):
+            self.assertIn(detail, goal["content"])
+
+    def test_given_rewritten_goals_already_sent_when_rewritten_by_type_then_only_goals_are_written_again(self):
+        self.home.full()
+        self.home.install_cli()
+        backup.mirror(str(self.home.root))
+        before = len(self.home.writer_calls())
+        report = backup.rewrite(str(self.home.root), {"goal"})
+        self.assertEqual((report["taken_back"], report["then"]["sent"]), (2, 2))
+        self.assertEqual(self.home.writer_calls()[before]["prompt"].count('{"id"'), 2)
+        self.assertEqual(len(self.home.stored()), 5)
+
+
+    def test_given_entries_already_rewritten_when_rewritten_without_a_type_then_they_are_resent_without_new_writing(self):
+        self.home.full()
+        self.home.install_cli()
+        backup.mirror(str(self.home.root))
+        before, texts = len(self.home.writer_calls()), sorted(self.home.stored())
+        report = backup.rewrite(str(self.home.root))
+        self.assertEqual((report["taken_back"], report["then"]["sent"]), (5, 5))
+        self.assertEqual(len(self.home.writer_calls()), before)
+        self.assertEqual(sorted(self.home.stored()), texts)
+
+
 class BackupSync(Base):
     def test_given_a_backup_repo_when_synced_then_career_board_and_resumancer_reach_the_remote(self):
         self.home.full()
