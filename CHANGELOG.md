@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.100.0: 2026-12-03
+
+Your career record, kept twice.
+
+### New Features
+
+- **`/flagrare:career` can back up the career files to a private git repo**: the career files lived in one folder on one laptop, so a lost machine meant a lost record. Point `skills.career.backup.repo_dir` at a clone of a private repo you created, and a Stop hook copies the career files and the board into it and pushes, in the background, after each turn. It returns at once and does nothing when nothing is set up. The backup never deletes a file, so an emptied or half-restored folder can't wipe it, and a push from another machine is rebased instead of failing. Setup refuses a folder that isn't a clone, has no remote, or points at a public repo. On a new laptop, `backup.py restore` brings back the files that are missing and never overwrites one.
+- **`/flagrare:career` can mirror your career into [Resumancer](https://resumancer.com)**: when the Resumancer CLI is installed, each career fact becomes one private Resumancer entry tagged `career`. Your own projects become `build` entries, help, reviews and measured results become `impact`, and the initiative you own plus the promotion target become `goal`s. Entries keep the date they happened, through Resumancer's MCP server, and a measured result takes the date of its latest check. The first time, the skill tells you how many entries it would create and asks: all now with their real dates, or only new ones from here on. Nothing is backfilled until you choose. Each entry is looked up before it is added, so nothing is created twice, even when an answer times out. An older Resumancer without the MCP server gets the CLI instead, with the date at the start of the text. Field-tested the hard way: the first real run found that Resumancer cuts a piped export at 64 KB, so the backup reads the export from a file.
+
 ## 1.99.0: 2026-12-02
 
 Drafts talk like teammates, not like reports.
