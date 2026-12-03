@@ -9,6 +9,7 @@ External research conducted for this project. Each entry credits the sources it 
 | 2026-11-30 | [Lightweight design before code](./2026-11-30-lightweight-design-before-code.md) | No lighter version of the team design workflow for solo developers, freelancers and take-homes | [one-for-all skill sketch](../plans/2026-11-30-one-for-all-skill.md) |
 | 2026-11-24 | [How good design docs write their context section](./2026-11-24-design-doc-context-sections.md) | A TDD context that named a metric and a gap but no real case | tdd-writer skill |
 | 2026-12-03 | [Resumancer CLI and MCP](./2026-12-03-resumancer-cli-and-mcp.md) | Copying career entries into Resumancer with their real dates | career skill, backup.py |
+| 2026-12-03 | [Brag-document entries that stand alone](./2026-12-03-brag-document-entries.md) | How a career note becomes an entry that makes sense alone | career skill, resumancer-writer.md |
 | 2026-11-24 | [Existing ASD-STE100 agent skills](./2026-11-24-ste100-skills-prior-art.md) | Looking for STE100 skills the writing skills could reuse | controlled-english skill |
 | 2026-11-17 | [Building and maintaining evals for LLM features](./2026-11-17-building-and-maintaining-evals.md) | Yuri, after the Knochengeist answer evals: a reusable skill for creating and maintaining evals, with Braintrust as a reference | evals skill |
 | 2026-09-30 | [What experts say gets software engineers promoted](./2026-09-30-what-gets-engineers-promoted.md) | Designing the career skills family | career skills design; promotion, impact-scan, career (balance warning) |
