@@ -29,6 +29,7 @@ import hashlib
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import sys
@@ -49,6 +50,10 @@ WRITER_MODEL = "sonnet"
 WRITER_BATCH = 15
 WRITER_TIMEOUT_SECONDS = 300
 PREVIEW_COUNT = 3
+# Things the writer is told to leave out but sometimes keeps; an entry with one is written once more.
+BROKEN_RULES = re.compile(r"\bamplification\b|\b(?:Skill|Impact):|https?://|\b[A-Z]{2,}-\d+\b|\u2014", re.IGNORECASE)
+RETRY_NOTE = ("\n\nAn earlier answer for these facts broke the rules above: it labelled the kind of work, "
+              "or kept a link, a ticket id or an em dash. Write them again without any of that.")
 MIRROR_LOCK_DIR = ".resumancer-mirror.lock"
 LOCK_DIR = ".sync.lock"
 LOG_FILE = ".sync.log"
@@ -226,8 +231,6 @@ def goal_entries(paths: dict) -> list[dict]:
     target = plain(target_block.get("target_level"))
     if target:
         text = with_details(f"Reach {target}", target_block, PROMOTION_DETAILS)
-        if plain(target_block.get("level_is_terminal")) == "True":
-            text += ". This is the last promotion on this track"
         day = (target_block.get("target_level") or {}).get("checked_at") \
             if isinstance(target_block.get("target_level"), dict) else None
         entries.append(entry("promotion:" + digest(target), GOAL, text, day))
@@ -286,15 +289,20 @@ class EntryWriter:
         missing = [item for item in planned if not self.saved.get(item["key"])]
         command = self.command() if missing else None
         for start in range(0, len(missing) if command else 0, WRITER_BATCH):
-            self.saved.update(self.write(command, missing[start:start + WRITER_BATCH]))
+            batch = missing[start:start + WRITER_BATCH]
+            written = self.write(command, batch)
+            broken = [item for item in batch if BROKEN_RULES.search(written.get(item["key"], ""))]
+            if broken:
+                written.update(self.write(command, broken, RETRY_NOTE))
+            self.saved.update(written)
             save_json(text_path(self.home), self.saved)
         return {item["key"]: self.saved[item["key"]] for item in planned if self.saved.get(item["key"])}
 
-    def write(self, command: list[str], batch: list[dict]) -> dict[str, str]:
+    def write(self, command: list[str], batch: list[dict], note: str = "") -> dict[str, str]:
         facts = "\n".join(json.dumps({"id": item["key"], "type": item["type"], "fact": item["content"]},
                                      ensure_ascii=False) for item in batch)
         prompt = WRITER_PROMPT.read_text(encoding="utf-8").replace(
-            "{about}", str(self.settings.get("about") or "Not given.")).replace("{facts}", facts)
+            "{about}", str(self.settings.get("about") or "Not given.")).replace("{facts}", facts) + note
         try:
             completed = subprocess.run(command, input=prompt, capture_output=True, text=True,
                                        timeout=WRITER_TIMEOUT_SECONDS, cwd=tempfile.gettempdir(),

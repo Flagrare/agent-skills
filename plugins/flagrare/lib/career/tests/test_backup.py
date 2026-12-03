@@ -96,9 +96,10 @@ with open(os.path.join(root, "writer-calls"), "a") as f:
     f.write(json.dumps({"argv": sys.argv[1:], "env": os.environ.get("FLAGRARE_CAREER_WRITER"), "prompt": prompt}) + "\\n")
 if flag("writer-fails"):
     sys.exit(1)
+label = "" if "broke the rules" in prompt or not flag("writer-labels") else " This was amplification."
 facts = [json.loads(line) for line in prompt.splitlines() if line.startswith('{"id"')]
 print("Here they are:")
-print(json.dumps({fact["id"]: fact["fact"] + " (rewritten)" for fact in facts}))
+print(json.dumps({fact["id"]: fact["fact"] + " (rewritten)" + label for fact in facts}))
 """
 PLAIN_PATH = "/usr/bin:/bin"
 
@@ -425,8 +426,9 @@ class EntryOrderAndGoals(Base):
             "level_is_terminal": {"value": True}}})
         goal = next(p for p in backup.planned_entries(str(self.home.root)) if p["type"] == "goal")
         for detail in ("Reach Senior Engineer", "Current level: Engineer III", "January 2027 cycle",
-                       "More say in what gets built", "leading product work end to end", "last promotion"):
+                       "More say in what gets built", "leading product work end to end"):
             self.assertIn(detail, goal["content"])
+        self.assertNotIn("last promotion", goal["content"])
         self.assertEqual(goal["date"], "2026-09-30")
 
     def test_given_an_initiative_with_a_proposal_when_planned_then_the_goal_note_carries_problem_baseline_and_deadline(self):
@@ -458,6 +460,18 @@ class EntryOrderAndGoals(Base):
         self.assertEqual((report["taken_back"], report["then"]["sent"]), (5, 5))
         self.assertEqual(len(self.home.writer_calls()), before)
         self.assertEqual(sorted(self.home.stored()), texts)
+
+
+class WriterRuleCheck(Base):
+    def test_given_the_writer_labels_an_entry_when_mirrored_then_it_is_written_again_without_the_label(self):
+        self.home.full()
+        self.home.install_cli()
+        self.home.flag("writer-labels")
+        backup.mirror(str(self.home.root))
+        contents = [call["content"] for call in self.home.calls()]
+        self.assertEqual(len(contents), 5)
+        self.assertFalse(any("amplification" in content for content in contents))
+        self.assertEqual(len(self.home.writer_calls()), 2)
 
 
 class BackupSync(Base):
