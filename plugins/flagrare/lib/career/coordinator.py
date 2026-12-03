@@ -80,7 +80,24 @@ def due(home: str, today: str) -> list[dict]:
         since = "never run" if cadence["days_since"] is None else f"last run {cadence['days_since']} days ago"
         steps.append({"skill": "opportunity-scan", "mode": "scan", "sections": [], "needs_user": False, "why": since})
     steps.append({"skill": "impact-scan", "mode": "scan", "sections": [], "needs_user": False, "why": "every run"})
+    _add_checks(steps, home, today)
     return steps
+
+
+def _add_checks(steps: list[dict], home: str, today: str) -> None:
+    """Measurement checks past their date become one measure-impact step, so the run re-runs each saved query
+    instead of only listing it. Reading data never needs the user. Reminders turned off mean no step, and a broken
+    measurements file is left to the board, which reports it."""
+    try:
+        if not measurements.reminders_on(home):
+            return
+        found = measurements.due(home, today)["checks_due"]
+    except measurements.CorruptFile:
+        return
+    if found:
+        steps.append({"skill": "measure-impact", "mode": "check", "sections": [],
+                      "checks": [{"id": c["id"], "due": c["due"]} for c in found], "needs_user": False,
+                      "why": "checks due: " + ", ".join(c["title"] for c in found)})
 
 
 def _add_rerating(steps: list[dict], rows: list[dict]) -> None:

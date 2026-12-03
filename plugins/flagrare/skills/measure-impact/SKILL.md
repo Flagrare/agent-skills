@@ -91,7 +91,7 @@ Show the user, in plain words:
 
 Then save with `plan` (or `check` / `skip`). When something launches, ask for the launch date and run `launch`.
 
-**Called by another skill** (`called by /flagrare:<skill>` in the arguments): do the work, save it, and return only the sentence, the number with its source and confidence level, whether its tracking exists (and what to add when it does not), and the id. The calling skill presents it. When the arguments also say `nosave`, return the same result without saving anything: the caller saves later, only if the user keeps the work.
+**Called by another skill** (`called by /flagrare:<skill>` in the arguments): do the work, save it, and return only the sentence, the number with its source and confidence level, whether its tracking exists (and what to add when it does not), and the id. The calling skill presents it. When `/flagrare:career` passes `check <id> ...`, run the after-launch check for each listed id (re-run its saved query, record it with `check`) and return one line per check: the title, the old value against the new one, and the verdict. In a scheduled run, a check whose tool asks for a login is skipped and returned as "needs you: <title>". When the arguments also say `nosave`, return the same result without saving anything: the caller saves later, only if the user keeps the work.
 
 ## Reminders
 

@@ -43,6 +43,15 @@ def log(*lines: str) -> str:
     return "# Contributions\n\n" + "\n".join(lines) + "\n"
 
 
+def check(due: str, done_at: str | None = None) -> dict:
+    return {"after_days": 14, "due": due, "done_at": done_at}
+
+
+def measured(item_id: str, title: str, checks: list[dict]) -> dict:
+    return {"id": item_id, "work": {"title": title, "link": f"https://example.com/{item_id}", "kind": "ticket"},
+            "stage": "after", "created_at": "2026-08-01", "launch_date": "2026-09-01", "checks": checks}
+
+
 class Due(unittest.TestCase):
     def test_given_no_map_when_planning_a_run_then_promotion_first_run_needs_the_user_and_impact_scan_always_runs(self):
         with tempfile.TemporaryDirectory() as d:
@@ -56,6 +65,38 @@ class Due(unittest.TestCase):
             write(home, f"{CAREER}/promotion-map.json", full_map())
             write(home, f"{CAREER}/opportunity-state.json", {"last_run": "2026-09-25"})
             self.assertEqual([s["skill"] for s in co.due(str(home), "2026-10-01")], ["impact-scan"])
+
+    def test_given_checks_past_due_due_today_done_and_later_when_planning_then_runs_only_the_due_ones_without_asking(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            write(home, f"{CAREER}/measurements.json", [
+                measured("faster-search", "Faster search", [check("2026-09-15"), check("2026-10-13")]),
+                measured("fewer-errors", "Fewer errors", [check("2026-09-20", done_at="2026-09-21"), check("2026-10-01")])])
+            steps = co.due(str(home), "2026-10-01")
+            step = next(s for s in steps if s["skill"] == "measure-impact")
+            self.assertEqual((step["mode"], step["checks"], step["needs_user"], step["why"]),
+                             ("check", [{"id": "faster-search", "due": "2026-09-15"}, {"id": "fewer-errors", "due": "2026-10-01"}],
+                              False, "checks due: Faster search, Fewer errors"))
+
+    def test_given_only_done_or_later_checks_when_planning_then_no_check_step(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            write(home, f"{CAREER}/measurements.json", [measured("x", "X", [check("2026-09-15", done_at="2026-09-16"), check("2026-10-13")])])
+            self.assertNotIn("measure-impact", [s["skill"] for s in co.due(str(home), "2026-10-01")])
+
+    def test_given_reminders_off_when_planning_then_no_check_step(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            write(home, f"{CAREER}/measurements.json", [measured("x", "X", [check("2026-09-15")])])
+            write(home, ".claude/skills/flagrare/config.json", {"skills": {"measure-impact": {"reminders": False}}})
+            self.assertNotIn("measure-impact", [s["skill"] for s in co.due(str(home), "2026-10-01")])
+
+    def test_given_a_broken_measurements_file_when_planning_then_no_check_step_and_the_scan_still_runs(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            write(home, f"{CAREER}/measurements.json", "{not json")
+            skills = [s["skill"] for s in co.due(str(home), "2026-10-01")]
+            self.assertEqual(("measure-impact" in skills, "impact-scan" in skills), (False, True))
 
     def test_given_a_flagged_section_when_planning_then_refreshes_it_without_asking(self):
         with tempfile.TemporaryDirectory() as d:
@@ -256,6 +297,13 @@ class Cli(unittest.TestCase):
             out = subprocess.run([sys.executable, str(Path(co.__file__)), "due", "--home", d, "--today", "2026-10-01"],
                                  capture_output=True, text=True, check=True).stdout
             self.assertEqual(json.loads(out)[-1]["skill"], "impact-scan")
+
+    def test_given_a_check_past_its_date_when_running_due_then_prints_the_check_step(self):
+        with tempfile.TemporaryDirectory() as d:
+            write(Path(d), f"{CAREER}/measurements.json", [measured("x", "X", [check("2026-09-15")])])
+            out = subprocess.run([sys.executable, str(Path(co.__file__)), "due", "--home", d, "--today", "2026-10-01"],
+                                 capture_output=True, text=True, check=True).stdout
+            self.assertIn({"id": "x", "due": "2026-09-15"}, next(s for s in json.loads(out) if s["skill"] == "measure-impact")["checks"])
 
     def test_given_a_bad_date_when_running_then_exits_with_a_usage_error(self):
         with tempfile.TemporaryDirectory() as d:
