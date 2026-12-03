@@ -372,19 +372,19 @@ Map themes to Resumancer command types:
 
 For each entry, populate:
 
-- **Message**: the impact-framed sentence (use the same outcome-first vocabulary as the markdown mode). One concrete claim per entry, not a paragraph.
-- **`--commit <sha>`**: when a single commit anchors the work, surface it. For multi-commit themes, pick the most representative (usually the merge commit or the final fix).
+- **Message**: one entry that makes sense alone, read months later with no other entry, link or memory of the job beside it. Write it with the rules in `lib/career/resumancer-writer.md` (two directories above this skill's base directory): the outcome first, enough context for someone outside the company, the challenge and how it was worked out, the judgment, every number the data gives, in the first person; no names of people or customers, no ids, no insider words, nothing the data doesn't support. A short paragraph is normal: never cut the context that makes it make sense.
+- **`--commit <sha>`**: when a single commit anchors the work, surface it. For multi-commit themes, pick the most representative (usually the merge commit or the final fix). The hash links the entry; it never goes in the message.
 - **`--branch <name>`**: use the configured Resumancer branch if known (the shared config may carry one under `skills["brag-doc"].resumancer_branches`). Otherwise default to a plausible name based on the theme (e.g. `reliability`, `reviews`, `reflections`) and tell the user to swap if it doesn't match their setup.
-- **`--public`**: add for headline-worthy shipped impact (likely to surface in a profile / portfolio). Omit for reflections and internal-only work.
+- **`--public`**: never add it yourself. Entries start private; say which entries look strong enough for the user's public profile, and let them make those public.
 
 Example output for the same five-event week shown in the before/after:
 
 ```bash
-resumancer impact "killed the image-cache regression that was paging on-call rotation daily — error rate on the hot path dropped 4.2% → 0.1% after fixing the LRU admission/eviction balance under burst load" --commit 8b36fb5 --branch reliability --public
-resumancer impact "unblocked Daniel on the auth-service migration: reviewed the 1200-line PR Tuesday, agreed on the rollback path inline, caught a race in token-refresh that would have failed silently in staging — shipped Thursday on schedule" --branch reviews
-resumancer impact "pushed back on Carol's cache-benchmark methodology with a one-page writeup of why the synthetic workload didn't match production — prevented shipping eviction tuning that would have driven the wrong decisions next quarter" --branch reviews
-resumancer build "queue refactor back in review after addressing back-pressure concerns from last sprint" --branch queue
-resumancer reflection "half-day spike on queue-sharding revealed the bottleneck is upstream in the producer side, not the queue itself — saved a week of misdirected work" --branch queue
+resumancer impact "The API's image cache was paging the on-call engineer every day. I traced it to the cache admitting new images faster than it could evict old ones under bursts of traffic, made worse by our retry policy, and changed how it balances the two. Errors on the busiest request path dropped from 4.2% to 0.1% and the daily pages stopped." --commit 8b36fb5 --branch reliability
+resumancer impact "A teammate had been blocked for two days on a 1200-line change moving our login service to a new auth system. I reviewed it, agreed a rollback plan with them, and found a race condition in how login tokens refresh that would have failed silently in testing. The migration shipped on schedule." --branch reviews
+resumancer impact "A teammate proposed tuning our cache based on a synthetic benchmark that did not look like real traffic. I pushed back with a one-page write-up of how production actually uses the cache and why those thresholds would have led us to the wrong tuning next quarter. We agreed on a new benchmark built from real traffic." --branch reviews
+resumancer build "I reworked our job queue to handle back-pressure, the way it slows producers down when consumers fall behind, after concerns raised in the previous sprint. The change is back in review." --branch queue
+resumancer reflection "A half-day experiment with splitting our job queue across several servers showed the bottleneck was in the services that add jobs, not in the queue itself. Stopping there saved about a week of work that would have aimed at the wrong place." --branch queue
 ```
 
 Map themes to entries thoughtfully. One theme may produce two entries (the `build` + the `impact`), or one `impact` that subsumes both. Resist the urge to emit one entry per PR, that's the bland-enumeration trap the markdown mode also warns against.
