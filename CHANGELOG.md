@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.101.0: 2026-12-03
+
+Due checks stop waiting to be asked for.
+
+### Improved Skills
+
+- **`/flagrare:career` runs measurement checks when they come due**: a career run used to list a due check on its Measure line and stop there, so a check stayed due, run after run, until you asked `/flagrare:measure-impact` for it by name. Field-tested the hard way: after a full career run, two checks were still "due today", and the only question left was why the run hadn't done them. Now `coordinator.py due` adds a `measure-impact` step for every check past its date, the run re-runs each saved query read-only and records the verdict, and the digest's Measure line says what each check found next to what is still due. It runs in a scheduled run too, except a check whose data tool asks for a login there, which goes under Needs you. Turning reminders off turns this off as well, and a broken measurements file never stops the rest of the run.
+
 ## 1.100.0: 2026-12-03
 
 Your career record, kept twice.
