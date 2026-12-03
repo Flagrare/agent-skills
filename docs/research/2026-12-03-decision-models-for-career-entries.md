@@ -83,7 +83,7 @@ For an employer that bans Qwen and its derivatives, Laya is the only candidate, 
 | Laya + Gemma 3 1B | 9/20 | 3/5 | 0.3 s |
 | Laya + Gemma 4 E2B | 5/20 | 3/5 | 0.9 s |
 
-Laya abstained on 78 of its 80 type answers across the four runs, called most goals and builds "impact", and flagged blame and amounts in entries both Claude models scored below 0.25 for either. Calibration changed its probabilities but not one pick. The labels come from Sonnet, which favors the Claude models, but not by a margin this size. The pipeline keeps the Claude writer judging the type, and Haiku is the cheaper fallback if a separate classifier is ever needed.
+Laya abstained on 78 of its 80 type answers across the four runs, called most goals and builds "impact", and flagged blame and amounts in entries both Claude models scored at or below 0.25 for either. Calibration changed its probabilities but not one pick. The labels come from Sonnet, which favors the Claude models, but not by a margin this size. The pipeline keeps the Claude writer judging the type, and Haiku is the cheaper fallback if a separate classifier is ever needed.
 
 ## Downstream uses
 
