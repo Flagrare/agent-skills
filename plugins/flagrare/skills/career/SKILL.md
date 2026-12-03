@@ -98,7 +98,7 @@ The page itself warns when its scan is two or more days old. If no board folder 
 Both are optional and run on their own once set up: the plugin's Stop hook calls `<plugin root>/lib/career/backup.py hook` after every turn. The hook does nothing when neither is set up. Otherwise it returns at once and does the work in the background, so it never slows a turn.
 
 - **Backup:** copies the career folder (and the board's `data.json`, plus the Resumancer export when that is on) into a private git repo the user owns, then commits and pushes only when something changed. It never deletes a file from the backup, so a new or half-restored laptop can't erase it. When the backup was pushed from another machine, it rebases and pushes again. Errors go to `.sync.log` in that repo.
-- **Resumancer:** when the [Resumancer](https://resumancer.com) CLI is installed, each career fact also becomes a Resumancer entry, once: a log entry for the user's own project is a `build`, any other log entry (help, reviews, unblocking someone) and a measured result is an `impact`, and the project the user owns and the promotion target are `goal`s. Entries are private and tagged `career`. Resumancer can't set an entry's date, so each entry starts with the date it happened, when the career files have one. Reflections are not created: the user writes those in Resumancer.
+- **Resumancer:** when the [Resumancer](https://resumancer.com) CLI is installed, each career fact also becomes a Resumancer entry, once: a log entry for the user's own project is a `build`, any other log entry (help, reviews, unblocking someone) and a measured result is an `impact`, and the project the user owns and the promotion target are `goal`s. Entries are private and tagged `career`. Entries keep the date they happened, through Resumancer's own MCP server (`resumancer mcp`, which takes a `created_at`). An older Resumancer without it gets the CLI instead, which can't set a date, so there the date goes at the start of the text. Reflections are not created: the user writes those in Resumancer.
 
 Step 1 runs `python3 <plugin root>/lib/career/backup.py status`. Offer each missing piece once (save the refusal as `skills.career.backup_declined_at` or `skills.career.resumancer_declined_at` in `config.json`, and do not ask again for 90 days). Never offer in a scheduled run.
 
@@ -113,7 +113,7 @@ To set up the backup:
 To turn on Resumancer:
 
 1. Run `backup.py mirror-plan` and tell the user how many entries it would create, by type.
-2. Ask whether to add them all now (each dated today in Resumancer, with the original date in its text) or only new ones from now on.
+2. Ask whether to add them all now, each with its real date, or only new ones from now on.
 3. Save `skills.career.resumancer.enabled: true`. Then run `backup.py mirror` for all now, or `backup.py mirror --mark-only` for only new ones.
 
 ## Setting up a recurring run
