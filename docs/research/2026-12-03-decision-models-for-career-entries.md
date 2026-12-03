@@ -46,11 +46,19 @@ Can a decision model, one that returns a typed answer with a probability instead
 - **Relevance:** medium
 - **What this contributed:** the hosted model's weights and architecture are not public; open options are Laya (ModernBERT-based, 322M to 421M), Bespoke Nimble (Qwen3.5-9B with LoRA) and Kev (0.8B to 9B). Its advice, shared by local-jev: act on high confidence, escalate low confidence to a human or a larger model.
 
+### [tev1 on the Ollama library](https://ollama.com/library/tev1:latest)
+- **Authors / Org:** Together AI (model), Ollama (library page)
+- **Type:** vendor doc
+- **Published:** unknown
+- **Accessed:** 2026-12-03
+- **Relevance:** high
+- **What this contributed:** `tev1` is a fine-tune of Qwen3.5 (4B and 0.8B), so it inherits whatever approval an employer gives Qwen models. Decision models are served through the API only, not the Ollama CLI or its SDKs.
+
 ## Synthesis
 
 A decision model does not write, so it cannot replace the Sonnet writer. It fits the decisions around each entry: the entry type (`choice` over build, impact, goal, reflection), and publish-safety checks (`noul`: names a person, blames someone, leaks an amount, unexplained insider term) that today are a regex ([local-jev](#local-jev-readme)). Its value over the regex and over asking the writer is the probability: a confident answer is applied, a low one goes to the user ([DataCamp](#top-open-source-jev-alternatives)).
 
-It can run locally, with nothing leaving the machine: local-jev on Apple Silicon, or Ollama's decision models through the same endpoint ([Ollama](#ollama-introduces-support-for-jev-style-decision-models)). Local accuracy trails hosted Jev (80.5% against 86.6% on JevBench), so the confidence gate matters. Hosted Jev sends company work facts to a new vendor, which needs the employer's approval first.
+It can run locally, with nothing leaving the machine: local-jev on Apple Silicon, or Ollama's decision models through the same endpoint ([Ollama](#ollama-introduces-support-for-jev-style-decision-models)). Local accuracy trails hosted Jev (80.5% against 86.6% on JevBench), so the confidence gate matters. Hosted Jev sends company work facts to a new vendor, which needs the employer's approval first, and costs money per call. The local models are fine-tunes of open-weight models (`tev1` is Qwen3.5), so the employer's list of approved open models decides whether they can be used.
 
 ## Downstream uses
 
