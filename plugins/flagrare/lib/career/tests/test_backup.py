@@ -54,7 +54,10 @@ if sys.argv[1:2] == ["mcp"]:
         if "id" not in msg:
             continue
         answer = None
-        if msg["method"] == "tools/call" and msg["params"]["name"] == "search_entries":
+        if msg["method"] == "tools/call" and msg["params"]["name"] == "list_branches":
+            path = os.path.join(home, "branches")
+            answer = [{"name": name} for name in (open(path).read().split() if os.path.exists(path) else [])] + [{"name": "main"}]
+        elif msg["method"] == "tools/call" and msg["params"]["name"] == "search_entries":
             query = msg["params"]["arguments"]["query"]
             answer = [row for row in stored() if query in row["content"]]
         elif msg["method"] == "tools/call" and msg["params"]["name"] == "delete_entry":
@@ -82,6 +85,11 @@ if sys.argv[1:2] == ["mcp"]:
         sys.stdout.write("starting up\\n" + json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}) + "\\n")
         sys.stdout.flush()
     sys.exit(0)
+if sys.argv[1:3] == ["branch", "create"]:
+    record({"via": "cli", "argv": sys.argv[1:]})
+    with open(os.path.join(home, "branches"), "a") as f:
+        f.write(sys.argv[3] + "\\n")
+    sys.exit(0)
 if flag("cli-fails"):
     sys.exit(1)
 record({"via": "cli", "argv": sys.argv[1:]})
@@ -99,7 +107,9 @@ if flag("writer-fails"):
 label = "" if "broke the rules" in prompt or not flag("writer-labels") else " This was amplification."
 facts = [json.loads(line) for line in prompt.splitlines() if line.startswith('{"id"')]
 print("Here they are:")
-print(json.dumps({fact["id"]: fact["fact"] + " (rewritten)" + label for fact in facts}))
+retype = open(os.path.join(root, "writer-retypes")).read().strip() if flag("writer-retypes") else None
+print(json.dumps({fact["id"]: {"type": retype or fact["type"], "entry": fact["fact"] + " (rewritten)" + label}
+                  for fact in facts}))
 """
 PLAIN_PATH = "/usr/bin:/bin"
 
@@ -474,6 +484,46 @@ class WriterRuleCheck(Base):
         self.assertEqual(len(self.home.writer_calls()), 2)
 
 
+class WriterTypes(Base):
+    def test_given_the_writer_judges_a_different_type_when_mirrored_then_the_entry_goes_with_that_type_and_goals_stay_goals(self):
+        self.home.full()
+        self.home.install_cli()
+        (self.home.root / "writer-retypes").write_text("reflection")
+        backup.mirror(str(self.home.root))
+        self.assertEqual(sorted(call["type"] for call in self.home.calls()),
+                         ["goal", "goal", "reflection", "reflection", "reflection"])
+
+    def test_given_text_saved_before_types_were_judged_when_mirrored_then_the_note_type_is_kept_and_nothing_is_rewritten(self):
+        self.home.full()
+        self.home.install_cli()
+        self.home.write("resumancer-text.json", {item["key"]: f"Old text {n}" for n, item in enumerate(backup.pending(str(self.home.root)))})
+        backup.mirror(str(self.home.root))
+        self.assertEqual(self.home.writer_calls(), [])
+        self.assertEqual(sorted(call["type"] for call in self.home.calls()), ["build", "goal", "goal", "impact", "impact"])
+
+
+class CareerBranch(Base):
+    def test_given_a_career_branch_when_mirrored_then_it_is_created_private_once_and_every_entry_goes_to_it(self):
+        self.home.full()
+        self.home.install_cli()
+        self.home.config({"resumancer": {"enabled": True, "branch": "acme"}})
+        backup.mirror(str(self.home.root))
+        self.home.write("contributions.log.md", LOG + f"- 2026-10-05 | {HELP}#2 | Reviewed the cache design | behavior: influence\n")
+        backup.mirror(str(self.home.root))
+        calls = self.home.calls()
+        creates = [call["argv"] for call in calls if call.get("argv", [])[:2] == ["branch", "create"]]
+        self.assertEqual(creates, [["branch", "create", "acme", "--private"]])
+        entries = [call for call in calls if call["via"] == "mcp"]
+        self.assertEqual(len(entries), 6)
+        self.assertTrue(all(call["branch"] == "acme" for call in entries))
+
+    def test_given_no_career_branch_when_mirrored_then_entries_go_to_the_default_branch(self):
+        self.home.full()
+        self.home.install_cli()
+        backup.mirror(str(self.home.root))
+        self.assertTrue(all("branch" not in call for call in self.home.calls()))
+
+
 class HistoryBackfill(Base):
     def test_given_backfilled_history_when_mirrored_then_each_fact_goes_over_once_with_its_date_in_order(self):
         self.home.write("contributions.log.md", f"- 2026-10-01 | {OWN} | Shipped the export page | behavior: ownership\n")
@@ -702,7 +752,7 @@ class CommandLine(Base):
     def test_given_career_files_when_mirror_plan_runs_then_it_counts_entries_by_type(self):
         self.home.full()
         plan = self.cli("mirror-plan")
-        self.assertEqual((plan["count"], plan["by_type"]), (5, {"build": 1, "impact": 2, "goal": 2}))
+        self.assertEqual((plan["count"], plan["by_type"]), (5, {"build": 1, "impact": 2, "goal": 2, "reflection": 0}))
 
     def test_given_resumancer_installed_when_mirror_runs_from_the_command_line_then_entries_arrive_with_their_dates(self):
         self.home.full()

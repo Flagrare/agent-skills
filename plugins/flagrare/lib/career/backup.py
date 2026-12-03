@@ -74,8 +74,10 @@ GIT_TIMEOUT_SECONDS = 120
 GH_TIMEOUT_SECONDS = 30
 RESULT_STAGES = ("after", "past")
 TAG = "career"
-BUILD, IMPACT, GOAL = "build", "impact", "goal"
-ENTRY_TYPES = (BUILD, IMPACT, GOAL)
+BUILD, IMPACT, GOAL, REFLECTION = "build", "impact", "goal", "reflection"
+ENTRY_TYPES = (BUILD, IMPACT, GOAL, REFLECTION)
+# The writer judges each fact's type from what it says; the source's type is only a first guess.
+WRITER_TYPES = ENTRY_TYPES
 # Part of every saved key in resumancer-sent.json: changing it makes the next mirror send everything again.
 DIGEST_LENGTH = 16
 # "senior-scan" is the old name of the career config block; older configs keep the board there.
@@ -285,6 +287,10 @@ class EntryWriter:
         if not isinstance(self.saved, dict):
             self.saved = {}
 
+    def text_of(self, key: str) -> str:
+        saved = self.saved.get(key)
+        return str(saved.get("text") or "") if isinstance(saved, dict) else str(saved or "")
+
     def forget(self, key: str) -> None:
         if self.saved.pop(key, None) is not None:
             save_json(text_path(self.home), self.saved)
@@ -299,20 +305,29 @@ class EntryWriter:
         return [claude, "-p", "--model", str(self.settings.get("model") or WRITER_MODEL), "--tools", "",
                 "--no-session-persistence", "--settings", json.dumps({"disableAllHooks": True})]
 
-    def texts(self, planned: list[dict]) -> dict[str, str]:
-        missing = [item for item in planned if not self.saved.get(item["key"])]
+    def texts(self, planned: list[dict]) -> dict[str, dict]:
+        """{key: {"type", "text"}}: the entry, and the type the writer judged it to be (a goal stays a goal)."""
+        missing = [item for item in planned if not self.text_of(item["key"])]
         command = self.command() if missing else None
         for start in range(0, len(missing) if command else 0, WRITER_BATCH):
             batch = missing[start:start + WRITER_BATCH]
             written = self.write(command, batch)
-            broken = [item for item in batch if BROKEN_RULES.search(written.get(item["key"], ""))]
+            broken = [item for item in batch if BROKEN_RULES.search(written.get(item["key"], {}).get("text", ""))]
             if broken:
                 written.update(self.write(command, broken, RETRY_NOTE))
             self.saved.update(written)
             save_json(text_path(self.home), self.saved)
-        return {item["key"]: self.saved[item["key"]] for item in planned if self.saved.get(item["key"])}
+        out = {}
+        for item in planned:
+            saved = self.saved.get(item["key"])
+            kind = saved.get("type") if isinstance(saved, dict) else None
+            if item["type"] == GOAL or kind not in WRITER_TYPES:
+                kind = item["type"]
+            if self.text_of(item["key"]):
+                out[item["key"]] = {"type": kind, "text": self.text_of(item["key"])}
+        return out
 
-    def write(self, command: list[str], batch: list[dict], note: str = "") -> dict[str, str]:
+    def write(self, command: list[str], batch: list[dict], note: str = "") -> dict[str, dict]:
         facts = "\n".join(json.dumps({"id": item["key"], "type": item["type"], "fact": item["content"]},
                                      ensure_ascii=False) for item in batch)
         prompt = WRITER_PROMPT.read_text(encoding="utf-8").replace(
@@ -329,9 +344,13 @@ class EntryWriter:
             answer, _ = json.JSONDecoder().raw_decode(completed.stdout[completed.stdout.index("{"):])
         except ValueError:
             return {}
-        wanted = {item["key"] for item in batch}
-        return {key: text.strip() for key, text in answer.items()
-                if key in wanted and isinstance(text, str) and text.strip()} if isinstance(answer, dict) else {}
+        wanted = {item["key"]: item["type"] for item in batch}
+        out = {}
+        for key, value in (answer.items() if isinstance(answer, dict) else []):
+            text, kind = (value.get("entry"), value.get("type")) if isinstance(value, dict) else (value, None)
+            if key in wanted and isinstance(text, str) and text.strip():
+                out[key] = {"type": kind if kind in WRITER_TYPES else wanted[key], "text": text.strip()}
+        return out
 
 
 def save_json(path: Path, value) -> None:
@@ -439,6 +458,13 @@ class McpSession:
         return [row for row in found if isinstance(row, dict) and row.get("content") == content] \
             if isinstance(found, list) else []
 
+    branch: str | None = None
+
+    def has_branch(self, name: str) -> bool:
+        found = self.call_tool("list_branches", {})
+        return isinstance(found, list) and any(isinstance(row, dict) and str(row.get("name", "")).lower() == name.lower()
+                                               for row in found)
+
     def delete(self, entry_id: str) -> bool:
         reply = self.call_tool("delete_entry", {"id": entry_id})
         return isinstance(reply, dict) and reply.get("success") is True
@@ -450,6 +476,8 @@ class McpSession:
             return True
         # Never send "public": true. Entries stay private.
         arguments = {"content": content, "type": planned["type"], "tags": [TAG]}
+        if self.branch:
+            arguments["branch"] = self.branch
         if when is not None:
             arguments["created_at"] = when
         # The tool reports a refused entry as {"error": ...} inside a normal result, not as an MCP error.
@@ -471,12 +499,15 @@ class CliSender:
     """For Resumancer versions without an MCP server. The CLI can't backdate an entry."""
     name = "cli"
 
+    branch: str | None = None
+
     def __init__(self, binary: str, home: str):
         self.binary, self.home = binary, home
 
     def add(self, planned: dict) -> bool:
         # "--" keeps a message that starts with "-" from being read as a flag. Never pass --public.
-        command = [self.binary, planned["type"], "-t", TAG, "--", dated_content(planned)]
+        branch = ["-b", self.branch] if self.branch else []
+        command = [self.binary, planned["type"], "-t", TAG, *branch, "--", dated_content(planned)]
         try:
             completed = run(command, CLI_TIMEOUT_SECONDS, env={**os.environ, "HOME": self.home})
         except (OSError, subprocess.TimeoutExpired):
@@ -500,7 +531,23 @@ class MarkOnly:
 def open_sender(binary: str | None, home: str, mark_only: bool):
     if mark_only:
         return MarkOnly()
-    return McpSession.open(binary, home) or CliSender(binary, home)
+    sender = McpSession.open(binary, home) or CliSender(binary, home)
+    sender.branch = career_branch(binary, home, sender)
+    return sender
+
+
+def career_branch(binary: str, home: str, sender) -> str | None:
+    """The Resumancer branch career entries go to (`skills.career.resumancer.branch`), created private when missing.
+
+    Resumancer creates a branch it doesn't know as public, so it is created here first, with --private."""
+    name = str(block(load_config(home), "skills", "career", "resumancer").get("branch") or "").strip()
+    if not name or (isinstance(sender, McpSession) and sender.has_branch(name)):
+        return name or None
+    try:
+        run([binary, "branch", "create", name, "--private"], CLI_TIMEOUT_SECONDS, env={**os.environ, "HOME": home})
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return name
 
 
 def mirror(home: str, mark_only: bool = False) -> dict:
@@ -539,7 +586,8 @@ def mirror_unlocked(home: str, mark_only: bool, lock: Path) -> dict:
                 report["error"] = "the entry writer gave no text for some entries; they stay pending"
                 continue
             try:
-                delivered = sender.add(planned if mark_only else {**planned, "content": written[planned["key"]]})
+                delivered = sender.add(planned if mark_only else {**planned, "type": written[planned["key"]]["type"],
+                                                                   "content": written[planned["key"]]["text"]})
             except McpBroken as broken:
                 report["failed"] += len(todo) - index
                 report["error"] = str(broken)
@@ -581,7 +629,7 @@ def rewrite(home: str, types: set[str] | None = None) -> dict:
                 if planned["key"] not in sent or (types and planned["type"] not in types):
                     continue
                 # Only an exact copy of what the mirror sent is deleted: an entry the user edited stays.
-                ours = {planned["content"].strip(), dated_content(planned).strip(), writer.saved.get(planned["key"], "")}
+                ours = {planned["content"].strip(), dated_content(planned).strip(), writer.text_of(planned["key"])}
                 found = [row for text in ours if text for row in session.find(text)]
                 if found and all(session.delete(str(row.get("id"))) for row in found):
                     sent.discard(planned["key"])
@@ -601,8 +649,8 @@ def rewrite(home: str, types: set[str] | None = None) -> dict:
 def preview(home: str, count: int = PREVIEW_COUNT) -> dict:
     todo = pending(home)[:count]
     written = EntryWriter(home, load_config(home)).texts(todo)
-    return {"entries": [{"type": item["type"], "note": item["content"], "entry": written.get(item["key"])}
-                        for item in todo],
+    return {"entries": [{"type": (written.get(item["key"]) or {}).get("type", item["type"]), "note": item["content"],
+                         "entry": (written.get(item["key"]) or {}).get("text")} for item in todo],
             "writer": "ok" if len(written) == len(todo) else "no text from the entry writer"}
 
 

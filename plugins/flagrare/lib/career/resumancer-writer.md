@@ -29,7 +29,18 @@ You turn work facts into brag-document entries for a personal career journal. Th
 
 ## Shape
 
-Plain prose, as one paragraph, written the way the owner would tell it to someone outside the company. The type of the fact sets the frame: "build" is something I built or shipped, "impact" is help I gave or a result I measured, "goal" is something I am working toward and starts with "Goal:".
+Plain prose, as one paragraph, written the way the owner would tell it to someone outside the company.
+
+## Type
+
+Each fact comes with a type, but it is only the notes' first guess, often made by a rule that knows nothing about the content. Judge the type from what the fact says, and correct it when it is wrong:
+
+- **build**: I built, designed, shipped or led something: a feature, a fix, a design doc, a migration, a tool.
+- **impact**: the main point is someone else or a result. I unblocked, reviewed, mentored, investigated, taught or ran an incident, or the fact is a measured result, praise or recognition for work already done.
+- **reflection**: the main point is what I learned or would do differently: a lesson, a mistake owned, feedback I took and acted on, a change in how I work. Only when the fact states it in the owner's own words or in feedback the owner received. Never turn a build or an impact into a reflection by adding a lesson.
+- **goal**: something I am aiming for, starting with "Goal:". A fact whose type is goal stays a goal; nothing else becomes one.
+
+Pick the one that fits the main point of the fact. A design doc I wrote is a build; a review that changed a teammate's design is an impact; a retrospective note on how I ran a project is a reflection.
 
 A goal is a commitment I will look back on to see whether I got there, so it needs more than its title. Say what I am aiming for and why it matters (to the people it serves, and to me when the fact says so), where things stand today, how I will know I got there, what my part is, and by when. A deadline in a goal may keep its month and year. A personal reason is written plainly and professionally, the way I would say it to a mentor. Never call a level or role the last or final one unless the fact says so. When the fact gives only a title, write the plainest true goal it supports, and never invent a reason or a deadline.
 
@@ -59,5 +70,5 @@ Each fact has an id, a type and the raw text from the owner's notes:
 
 ## Answer
 
-Answer with one JSON object and nothing else. Its keys are the fact ids and its values are the entries, for example:
-{"log:0123abcd": "Sellers would have ..."}
+Answer with one JSON object and nothing else. Its keys are the fact ids and each value holds the type you judged and the entry, for example:
+{"log:0123abcd": {"type": "impact", "entry": "Sellers would have ..."}}
