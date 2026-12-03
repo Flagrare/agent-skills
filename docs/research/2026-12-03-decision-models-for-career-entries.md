@@ -2,9 +2,9 @@
 
 - **Slug:** `2026-12-03-decision-models-for-career-entries`
 - **Date:** 2026-12-03
-- **Status:** in-progress
+- **Status:** complete
 - **Triggered by:** the career mirror assigned entry types by a rule, so no entry was ever a reflection; the user suggested a Jev-like model for the decisions around each entry.
-- **Informed:** the career entry pipeline in `plugins/flagrare/lib/career/backup.py` (pending decision).
+- **Informed:** the career entry pipeline in `plugins/flagrare/lib/career/backup.py`: it keeps the Claude writer judging the type, with no decision model added.
 
 ## Question
 
@@ -70,8 +70,22 @@ A decision model does not write, so it cannot replace the Sonnet writer. It fits
 
 It can run locally, with nothing leaving the machine: local-jev on Apple Silicon, or Ollama's decision models through the same endpoint ([Ollama](#ollama-introduces-support-for-jev-style-decision-models)). Local accuracy trails hosted Jev (80.5% against 86.6% on JevBench), so the confidence gate matters. Hosted Jev sends company work facts to a new vendor, which needs the employer's approval first, and costs money per call. The local models are fine-tunes of open-weight models (`tev1` is Qwen3.5), so the employer's list of approved open models decides whether they can be used.
 
-For an employer that bans Qwen and its derivatives, only Laya's ModernBERT `Router` qualifies, fitted on labelled entries, and only after the employer reviews the tool.
+For an employer that bans Qwen and its derivatives, Laya is the only candidate, and only with a non-Qwen reader. Its decision engine (`vegaml`, vega-U) ships a Qwen3.5-0.8B reader by default and a ready Gemma 3 1B reader as an option. Attaching any other reader runs the default Qwen reader first to make training targets, unless `attach(..., repo_or_path=<the Gemma 3 reader dir>)` makes Gemma 3 the anchor instead. That way no Qwen weights are downloaded or run. Laya's ModernBERT `Router` is near chance before fitting ([Laya](#laya-on-github-and-its-hugging-face-card)), so it was not tested.
+
+### Benchmark on our own entries (2026-12-03)
+
+20 held-out career entries, 5 of each type, with the type the Sonnet writer had judged as the label. Laya was calibrated on the other 202 entries; Gemma 4 E2B was attached with Gemma 3 1B as the anchor, on 424 entry texts (holdout cosines 0.66 and 0.83, against the 0.8 Laya calls good). The Claude models read the same 20 entries in one prompt, with no examples.
+
+| Classifier | Type matches | Notes naming a person, flagged | Per entry |
+|---|---|---|---|
+| Claude Haiku | 20/20 | 5/5 | 0.9 s |
+| Claude Sonnet | 19/20 | 4/5 | 0.6 s |
+| Laya + Gemma 3 1B | 9/20 | 3/5 | 0.3 s |
+| Laya + Gemma 4 E2B | 5/20 | 3/5 | 0.9 s |
+
+Laya abstained on 78 of its 80 type answers across the four runs, called most goals and builds "impact", and flagged blame and amounts in entries both Claude models scored below 0.25 for either. Calibration changed its probabilities but not one pick. The labels come from Sonnet, which favors the Claude models, but not by a margin this size. The pipeline keeps the Claude writer judging the type, and Haiku is the cheaper fallback if a separate classifier is ever needed.
 
 ## Downstream uses
 
 - Chat answer to the user on 2026-12-03 about running a decision model next to the entry writer.
+- The benchmark above, which kept the type decision with the Claude writer in `plugins/flagrare/lib/career/backup.py`.
