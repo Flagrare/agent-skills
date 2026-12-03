@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.103.0: 2026-12-03
+
+Entries you could publish tomorrow.
+
+### Improved Skills
+
+- **`/flagrare:career` writes Resumancer entries to be safe to publish**: any entry may go public later, on a profile a future or current employer can read, but the writer kept exact business numbers, blamed other people ("merged without review") and named internal channels. Now engineering numbers stay exact, business numbers become a ballpark plus a ratio for context ("about 13,000 orders across roughly 200 venues, about one in eight"), money only gets a ratio or an order of magnitude, and entries leave out blame, gendered pronouns for other people, team-process names and sensitive details such as exploitable security gaps or unreleased plans. An entry that still carries a label, link, ticket id, em dash or "he"/"she" is written once more. The `about` setting is background only, never a source of claims.
+- **Goal entries carry their full context**: a goal went over as its title plus a metric. An initiative goal now carries the problem, the starting point, the target, the deadline and your part, and the promotion goal carries your current level, the cycle, why you want it and the work you want more and less of. It no longer calls the target level the last one.
+- **Entries arrive in date order**: Resumancer lists entries by entry number, so backfilled entries showed out of order. The mirror now sends the oldest first, and `backup.py rewrite` resends every entry in date order, reusing the text already written; `--type T` has the writer write that type again.
+
 ## 1.102.0: 2026-12-03
 
 Entries you can read a year from now.
