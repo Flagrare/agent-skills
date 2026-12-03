@@ -25,11 +25,12 @@ import calendar
 import hashlib
 import json
 import os
+import queue
 import shutil
-import select
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from datetime import date, datetime
 from pathlib import Path
@@ -43,9 +44,14 @@ LOG_FILE = ".sync.log"
 STALE_LOCK_SECONDS = 600
 CLI_TIMEOUT_SECONDS = 30
 MCP_TIMEOUT_SECONDS = 30
+MCP_CLOSE_TIMEOUT_SECONDS = 5
 MCP_PROTOCOL = "2025-06-18"
+MCP_CLIENT = {"name": "flagrare-career", "version": "1"}
 # Noon UTC keeps the entry on its own calendar day in every time zone from UTC-11 to UTC+11.
 BACKDATE_HOUR_UTC = 12
+SECONDS_PER_HOUR = 3600
+MS_PER_SECOND = 1000
+ISO_DATE_LENGTH = len("2026-01-31")
 GIT_TIMEOUT_SECONDS = 120
 GH_TIMEOUT_SECONDS = 30
 RESULT_STAGES = ("after", "past")
@@ -128,12 +134,16 @@ def entry(key: str, kind: str, content: str, day: str | None = None) -> dict:
     return {"key": key, "type": kind, "content": content, "date": day}
 
 
-def created_at_ms(day: str) -> int | None:
+def created_at_ms(day: str | None) -> int | None:
     try:
-        parsed = date.fromisoformat(day[:10])
+        parsed = date.fromisoformat(day[:ISO_DATE_LENGTH])
     except (TypeError, ValueError):
         return None
-    return (calendar.timegm(parsed.timetuple()) + BACKDATE_HOUR_UTC * 3600) * 1000
+    return (calendar.timegm(parsed.timetuple()) + BACKDATE_HOUR_UTC * SECONDS_PER_HOUR) * MS_PER_SECOND
+
+
+def dated_content(planned: dict) -> str:
+    return f"{planned['date']}: {planned['content']}" if planned.get("date") else planned["content"]
 
 
 def log_entries(home: str, paths: dict) -> list[dict]:
@@ -149,6 +159,14 @@ def log_entries(home: str, paths: dict) -> list[dict]:
     return entries
 
 
+def measured_on(measurement: dict) -> str | None:
+    # updated_at moves with every later edit, so it is the last choice.
+    checked = [check.get("done_at") for check in measurement.get("checks") or []
+               if isinstance(check, dict) and check.get("done_at")]
+    run_at = (measurement.get("source") or {}).get("run_at")
+    return max(checked, default=None) or run_at or measurement.get("updated_at") or measurement.get("created_at")
+
+
 def measurement_entries(paths: dict) -> list[dict]:
     entries = []
     for measurement in read_json(paths["measurements"], []) or []:
@@ -160,19 +178,19 @@ def measurement_entries(paths: dict) -> list[dict]:
         work = measurement.get("work") or {}
         text = f"{work.get('title', measurement.get('id'))}: {sentence} {work.get('link', '')}".strip()
         entries.append(entry(f"measure:{measurement.get('id')}:{digest(sentence)}", IMPACT, text,
-                             measurement.get("updated_at") or measurement.get("created_at")))
+                             measured_on(measurement)))
     return entries
 
 
 def goal_entries(paths: dict) -> list[dict]:
     entries = []
-    for item in read_json(paths["initiatives"], []) or []:
-        if not isinstance(item, dict) or item.get("status") != "active":
+    for initiative in read_json(paths["initiatives"], []) or []:
+        if not isinstance(initiative, dict) or initiative.get("status") != "active":
             continue
-        proposal = item.get("proposal") or {}
+        proposal = initiative.get("proposal") or {}
         detail = proposal.get("metric") or proposal.get("problem") or ""
-        text = f"Own {item.get('title', item.get('id'))}" + (f". Measured by: {detail}" if detail else "")
-        entries.append(entry(f"initiative:{item.get('id')}", GOAL, text, item.get("active_at")))
+        text = f"Own {initiative.get('title', initiative.get('id'))}" + (f". Measured by: {detail}" if detail else "")
+        entries.append(entry(f"initiative:{initiative.get('id')}", GOAL, text, initiative.get("active_at")))
     target = block(read_json(paths["map_json"], {}), "target", "target_level").get("value")
     if target:
         entries.append(entry("promotion:" + digest(target), GOAL, f"Reach {target}"))
@@ -183,7 +201,7 @@ def planned_entries(home: str) -> list[dict]:
     paths = career_state.paths(home)
     entries = log_entries(home, paths) + measurement_entries(paths) + goal_entries(paths)
     # An empty message makes the Resumancer CLI open an editor and wait, which would hang the hook.
-    return [item for item in entries if item["content"].strip()]
+    return [planned for planned in entries if planned["content"].strip()]
 
 
 def sent_path(home: str) -> Path:
@@ -205,132 +223,203 @@ def save_sent(home: str, sent: set[str]) -> None:
 
 def pending(home: str) -> list[dict]:
     sent = load_sent(home)
-    return [item for item in planned_entries(home) if item["key"] not in sent]
+    return [planned for planned in planned_entries(home) if planned["key"] not in sent]
+
+
+class McpBroken(Exception):
+    """Resumancer stopped answering, so the rest of the run stays pending."""
 
 
 class McpSession:
-    """Resumancer's own MCP server over stdio. Its add_entry takes created_at, which the CLI can't set."""
+    name = "mcp"
 
-    def __init__(self, binary: str, home: str):
-        self.process = subprocess.Popen([binary, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                        stderr=subprocess.DEVNULL, text=True, env={**os.environ, "HOME": home})
+    def __init__(self, process: subprocess.Popen):
+        self.process = process
         self.next_id = 0
-        self.request("initialize", {"protocolVersion": MCP_PROTOCOL, "capabilities": {},
-                                    "clientInfo": {"name": "flagrare-career", "version": "1"}})
-        self.notify("notifications/initialized")
+        self.lines: queue.Queue[str | None] = queue.Queue()
+        # A reader thread, not select() on the pipe: select can't see lines already pulled into Python's buffer.
+        self.reader = threading.Thread(target=self.read_lines, daemon=True)
+        self.reader.start()
 
-    def notify(self, method: str) -> None:
-        self.process.stdin.write(json.dumps({"jsonrpc": "2.0", "method": method}) + "\n")
-        self.process.stdin.flush()
+    @classmethod
+    def open(cls, binary: str, home: str) -> McpSession | None:
+        try:
+            process = subprocess.Popen([binary, "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                       stderr=subprocess.DEVNULL, text=True, env={**os.environ, "HOME": home})
+        except OSError:
+            return None
+        session = cls(process)
+        try:
+            session.request("initialize", {"protocolVersion": MCP_PROTOCOL, "capabilities": {},
+                                           "clientInfo": MCP_CLIENT})
+            session.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        except (McpBroken, RuntimeError):
+            session.close()
+            return None
+        return session
+
+    def read_lines(self) -> None:
+        for line in self.process.stdout:
+            self.lines.put(line)
+        self.lines.put(None)
+
+    def send(self, message: dict) -> None:
+        try:
+            self.process.stdin.write(json.dumps(message) + "\n")
+            self.process.stdin.flush()
+        except OSError as error:
+            raise McpBroken(str(error)) from error
 
     def request(self, method: str, params: dict) -> dict:
         self.next_id += 1
-        self.process.stdin.write(json.dumps({"jsonrpc": "2.0", "id": self.next_id, "method": method,
-                                             "params": params}) + "\n")
-        self.process.stdin.flush()
-        deadline = time.time() + MCP_TIMEOUT_SECONDS
-        while time.time() < deadline:
-            ready, _, _ = select.select([self.process.stdout], [], [], deadline - time.time())
-            if not ready:
-                break
-            line = self.process.stdout.readline()
-            if not line:
-                break
-            if not line.lstrip().startswith("{"):
-                continue
-            message = json.loads(line)
-            if message.get("id") == self.next_id:
-                if "error" in message:
-                    raise RuntimeError(str(message["error"]))
-                return message.get("result") or {}
-        raise RuntimeError(f"no answer to {method}")
+        self.send({"jsonrpc": "2.0", "id": self.next_id, "method": method, "params": params})
+        reply = self.reply_to(self.next_id)
+        if "error" in reply:
+            raise RuntimeError(str(reply["error"]))
+        return reply.get("result") or {}
 
-    def add(self, item: dict) -> bool:
+    def reply_to(self, request_id: int) -> dict:
+        deadline = time.monotonic() + MCP_TIMEOUT_SECONDS
+        while True:
+            try:
+                line = self.lines.get(timeout=max(0.0, deadline - time.monotonic()))
+            except queue.Empty:
+                raise McpBroken("no answer from resumancer mcp") from None
+            if line is None:
+                raise McpBroken("resumancer mcp exited")
+            try:
+                reply = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(reply, dict) and reply.get("id") == request_id:
+                return reply
+
+    def call_tool(self, tool: str, arguments: dict):
+        try:
+            tool_result = self.request("tools/call", {"name": tool, "arguments": arguments})
+        except RuntimeError:
+            return None
+        if tool_result.get("isError"):
+            return None
+        reply_text = "".join(part.get("text", "") for part in tool_result.get("content") or []
+                             if isinstance(part, dict))
+        try:
+            return json.loads(reply_text)
+        except ValueError:
+            return None
+
+    def already_has(self, content: str) -> bool:
+        # An entry whose answer timed out may still have been saved: look before sending it again.
+        found = self.call_tool("search_entries", {"query": content})
+        return isinstance(found, list) and any(isinstance(row, dict) and row.get("content") == content
+                                               for row in found)
+
+    def add(self, planned: dict) -> bool:
+        when = created_at_ms(planned.get("date"))
+        content = planned["content"] if when is not None else dated_content(planned)
+        if self.already_has(content):
+            return True
         # Never send "public": true. Entries stay private.
-        arguments = {"content": item["content"], "type": item["type"], "tags": [TAG]}
-        when = created_at_ms(item["date"]) if item.get("date") else None
+        arguments = {"content": content, "type": planned["type"], "tags": [TAG]}
         if when is not None:
             arguments["created_at"] = when
-        try:
-            result = self.request("tools/call", {"name": "add_entry", "arguments": arguments})
-        except (OSError, ValueError, RuntimeError):
-            return False
         # The tool reports a refused entry as {"error": ...} inside a normal result, not as an MCP error.
-        text = "".join(part.get("text", "") for part in result.get("content") or [] if isinstance(part, dict))
-        try:
-            answer = json.loads(text)
-        except ValueError:
-            return False
-        return not result.get("isError") and isinstance(answer, dict) and "error" not in answer and "id" in answer
+        reply = self.call_tool("add_entry", arguments)
+        return isinstance(reply, dict) and "error" not in reply and "id" in reply
 
     def close(self) -> None:
         try:
             self.process.stdin.close()
-            self.process.wait(timeout=5)
+            self.process.wait(timeout=MCP_CLOSE_TIMEOUT_SECONDS)
         except (OSError, subprocess.TimeoutExpired):
             self.process.kill()
+            self.process.wait()
+        self.reader.join(timeout=MCP_CLOSE_TIMEOUT_SECONDS)
+        self.process.stdout.close()
 
 
-def open_mcp(binary: str, home: str) -> McpSession | None:
-    """None when this Resumancer version has no MCP server; the caller falls back to the CLI."""
-    try:
-        return McpSession(binary, home)
-    except (OSError, ValueError, RuntimeError):
-        return None
+class CliSender:
+    """For Resumancer versions without an MCP server. The CLI can't backdate an entry."""
+    name = "cli"
+
+    def __init__(self, binary: str, home: str):
+        self.binary, self.home = binary, home
+
+    def add(self, planned: dict) -> bool:
+        # "--" keeps a message that starts with "-" from being read as a flag. Never pass --public.
+        command = [self.binary, planned["type"], "-t", TAG, "--", dated_content(planned)]
+        try:
+            completed = run(command, CLI_TIMEOUT_SECONDS, env={**os.environ, "HOME": self.home})
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return completed.returncode == 0
+
+    def close(self) -> None:
+        pass
 
 
-def send_with_cli(home: str, binary: str, item: dict) -> bool:
-    # The CLI can't backdate, so the date goes in the text. "--" keeps a message that starts with "-"
-    # from being read as a flag. Never pass --public.
-    content = f"{item['date']}: {item['content']}" if item.get("date") else item["content"]
-    command = [binary, item["type"], "-t", TAG, "--", content]
-    try:
-        completed = run(command, CLI_TIMEOUT_SECONDS, env={**os.environ, "HOME": home})
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return completed.returncode == 0
+class MarkOnly:
+    name = None
+
+    def add(self, planned: dict) -> bool:
+        return True
+
+    def close(self) -> None:
+        pass
+
+
+def open_sender(binary: str | None, home: str, mark_only: bool):
+    if mark_only:
+        return MarkOnly()
+    return McpSession.open(binary, home) or CliSender(binary, home)
 
 
 def mirror(home: str, mark_only: bool = False) -> dict:
     lock = sent_path(home).parent / MIRROR_LOCK_DIR
     lock.parent.mkdir(parents=True, exist_ok=True)
     # Two syncs from back-to-back turns would both send the same pending entries, and Resumancer keeps duplicates.
-    if not take_lock(lock):
-        return {"sent": 0, "failed": 0, "skipped": "another mirror is running"}
     try:
-        return mirror_unlocked(home, mark_only)
+        if not take_lock(lock):
+            return {"sent": 0, "failed": 0, "skipped": "another mirror is running"}
+    except PermissionError:
+        return {"sent": 0, "failed": 0, "error": f"can't write {lock.parent}: run this outside the sandbox"}
+    try:
+        return mirror_unlocked(home, mark_only, lock)
     finally:
         release_lock(lock)
 
 
-def mirror_unlocked(home: str, mark_only: bool) -> dict:
+def mirror_unlocked(home: str, mark_only: bool, lock: Path) -> dict:
     sent = load_sent(home)
-    todo = [item for item in planned_entries(home) if item["key"] not in sent]
+    todo = [planned for planned in planned_entries(home) if planned["key"] not in sent]
     binary = None if mark_only else resumancer_bin(home)
     if not mark_only and not binary:
         return {"sent": 0, "failed": len(todo), "error": "resumancer not found"}
     # The file marks the first mirror as done, even with nothing to send: the hook mirrors only after that.
     save_sent(home, sent)
-    session = open_mcp(binary, home) if todo and not mark_only else None
-    failed = 0
+    if not todo:
+        return {"sent": 0, "failed": 0, "marked_only": mark_only, "via": None}
+    sender = open_sender(binary, home, mark_only)
+    report = {"sent": 0, "failed": 0, "marked_only": mark_only, "via": sender.name}
     try:
-        for item in todo:
-            if mark_only:
-                ok = True
-            elif session:
-                ok = session.add(item)
+        for index, planned in enumerate(todo):
+            try:
+                delivered = sender.add(planned)
+            except McpBroken as broken:
+                report["failed"] += len(todo) - index
+                report["error"] = str(broken)
+                break
+            if delivered:
+                sent.add(planned["key"])
+                save_sent(home, sent)
+                report["sent"] += 1
             else:
-                ok = send_with_cli(home, binary, item)
-            if ok:
-                sent.add(item["key"])
-                save_sent(home, sent)  # after each one, so a crash never sends an entry twice
-            else:
-                failed += 1
+                report["failed"] += 1
+            # A long first mirror outlives STALE_LOCK_SECONDS: a fresh lock keeps a second mirror from taking over.
+            os.utime(lock)
     finally:
-        if session:
-            session.close()
-    return {"sent": len(todo) - failed, "failed": failed, "marked_only": mark_only,
-            "via": "mcp" if session else ("cli" if todo and not mark_only else None)}
+        sender.close()
+    return report
 
 
 def export_json(home: str) -> str | None:
@@ -424,6 +513,8 @@ def take_lock(lock: Path) -> bool:
         except OSError:
             pass
         return False
+    except PermissionError:
+        raise
     except OSError:
         return False
 
@@ -475,8 +566,11 @@ def backup(config: dict, home: str, repo: Path) -> str:
         return "not a git clone"
     if git(repo, "remote", "get-url", "origin").returncode != 0:
         return "no origin remote"
-    if not take_lock(repo / LOCK_DIR):
-        return "another sync is running"
+    try:
+        if not take_lock(repo / LOCK_DIR):
+            return "another sync is running"
+    except PermissionError:
+        return "can't write the backup folder"
     try:
         copy_into_repo(config, home, repo)
         return commit_and_push(repo)

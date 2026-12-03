@@ -21,37 +21,64 @@ OWN = "https://github.com/acme/app/pull/7"
 HELP = "https://chat.example.com/thread/42"
 LOG = (f"- 2026-10-01 | {OWN} | Shipped the export page so teams stop asking for CSVs | behavior: ownership\n"
        f"- 2026-10-02 | {HELP} | -Unblocked the data team on a schema question | behavior: influence\n")
+# The fake export pads its JSON past a pipe buffer; through a pipe it is cut the way Resumancer cuts it.
+EXPORT_FILLER = 80
+EXPORTED_ENTRIES = EXPORT_FILLER + 1
+PIPE_CUT_BYTES = 64 * 1024
 FAKE_CLI = """#!/usr/bin/env python3
-import json, os, sys
+import json, os, stat, sys, time
 home = os.environ["HOME"]
+def flag(name):
+    return os.path.exists(os.path.join(home, name))
 def record(call):
     with open(os.path.join(home, "cli-calls"), "a") as f:
         f.write(json.dumps(call) + "\\n")
-fails = os.path.exists(os.path.join(home, "cli-fails"))
+def stored():
+    path = os.path.join(home, "store")
+    return [json.loads(line) for line in open(path)] if os.path.exists(path) else []
 if sys.argv[1:2] == ["export"]:
-    print(json.dumps([{"content": "from the fake"}] + [{"content": "x" * 1000}] * 80))
-    print("  Update available: 1 -> 2")
+    text = json.dumps([{"content": "from the fake"}] + [{"content": "x" * 1000}] * EXPORT_FILLER)
+    text += "\\n  Update available: 1 -> 2\\n"
+    if stat.S_ISFIFO(os.fstat(1).st_mode):
+        text = text[:PIPE_CUT_BYTES]
+    sys.stdout.write(text)
     sys.exit(0)
 if sys.argv[1:2] == ["mcp"]:
-    if os.path.exists(os.path.join(home, "no-mcp")):
+    if flag("no-mcp"):
         sys.exit(1)
     for line in sys.stdin:
         msg = json.loads(line)
         if "id" not in msg:
             continue
-        if msg["method"] == "tools/call":
+        answer = None
+        if msg["method"] == "tools/call" and msg["params"]["name"] == "search_entries":
+            query = msg["params"]["arguments"]["query"]
+            answer = [row for row in stored() if query in row["content"]]
+        elif msg["method"] == "tools/call":
             args = msg["params"]["arguments"]
-            record({"via": "mcp", **args})
-            answer = {"error": "refused"} if fails else {"id": "u1", "entry_number": 1}
-            result = {"content": [{"type": "text", "text": json.dumps(answer)}]}
-        else:
+            refused = os.path.join(home, "mcp-refuses")
+            if os.path.exists(refused) and open(refused).read() in args["content"]:
+                answer = {"error": "refused"}
+            else:
+                record({"via": "mcp", **args})
+                with open(os.path.join(home, "store"), "a") as f:
+                    f.write(json.dumps({"content": args["content"]}) + "\\n")
+                answer = {"id": "u1", "entry_number": 1}
+                if flag("mcp-hangs"):
+                    time.sleep(60)
+        if answer is None:
             result = {"serverInfo": {"name": "fake"}}
-        print(json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}), flush=True)
+        else:
+            result = {"content": [{"type": "text", "text": json.dumps(answer)}]}
+            if flag("mcp-is-error"):
+                result["isError"] = True
+        sys.stdout.write("starting up\\n" + json.dumps({"jsonrpc": "2.0", "id": msg["id"], "result": result}) + "\\n")
+        sys.stdout.flush()
     sys.exit(0)
-if fails:
+if flag("cli-fails"):
     sys.exit(1)
 record({"via": "cli", "argv": sys.argv[1:]})
-"""
+""".replace("EXPORT_FILLER", str(EXPORT_FILLER)).replace("PIPE_CUT_BYTES", str(PIPE_CUT_BYTES))
 PLAIN_PATH = "/usr/bin:/bin"
 
 
@@ -73,6 +100,16 @@ class CareerHome:
         cli.parent.mkdir(parents=True)
         cli.write_text(FAKE_CLI)
         cli.chmod(0o755)
+
+    def flag(self, name: str, text: str = "") -> None:
+        (self.root / name).write_text(text)
+
+    def unflag(self, name: str) -> None:
+        (self.root / name).unlink()
+
+    def stored(self) -> list[str]:
+        path = self.root / "store"
+        return [json.loads(line)["content"] for line in path.read_text().splitlines()] if path.is_file() else []
 
     def calls(self) -> list[dict]:
         path = self.root / "cli-calls"
@@ -154,13 +191,13 @@ class ResumancerEntries(Base):
         self.assertEqual(built["via"], "mcp")
         noon_utc = datetime(2026, 10, 1, 12, tzinfo=timezone.utc)
         self.assertEqual(built["created_at"], int(noon_utc.timestamp() * 1000))
-        self.assertEqual(built["tags"], ["career"])
+        self.assertEqual(built["tags"], [backup.TAG])
         self.assertTrue(all(not c.get("public") for c in self.home.calls()))
 
     def test_given_an_older_resumancer_without_mcp_when_mirrored_then_the_cli_gets_the_date_in_the_text(self):
         self.home.full()
         self.home.install_cli()
-        (self.home.root / "no-mcp").write_text("")
+        self.home.flag("no-mcp")
         result = backup.mirror(str(self.home.root))
         self.assertEqual((result["sent"], result["via"]), (5, "cli"))
         dashed = [c["argv"] for c in self.home.calls() if "Unblocked" in c["argv"][-1]][0]
@@ -168,13 +205,77 @@ class ResumancerEntries(Base):
         self.assertTrue(dashed[-1].startswith("2026-10-02: -Unblocked"))
         self.assertNotIn("--public", sum((c["argv"] for c in self.home.calls()), []))
 
-    def test_given_the_cli_fails_when_mirrored_then_the_entry_stays_pending(self):
+    def test_given_resumancer_refuses_the_entries_when_mirrored_then_they_stay_pending(self):
         self.home.full()
         self.home.install_cli()
-        (self.home.root / "cli-fails").write_text("")
+        self.home.flag("mcp-refuses")
         result = backup.mirror(str(self.home.root))
         self.assertEqual((result["sent"], result["failed"]), (0, 5))
         self.assertEqual(len(backup.pending(str(self.home.root))), 5)
+
+    def test_given_resumancer_flags_its_answers_as_errors_when_mirrored_then_the_entries_stay_pending(self):
+        self.home.full()
+        self.home.install_cli()
+        self.home.flag("mcp-is-error")
+        self.assertEqual(backup.mirror(str(self.home.root))["sent"], 0)
+        self.assertEqual(len(backup.pending(str(self.home.root))), 5)
+
+    def test_given_one_entry_refused_when_mirrored_twice_then_only_that_one_is_sent_again(self):
+        self.home.full()
+        self.home.install_cli()
+        self.home.flag("mcp-refuses", "Unblocked")
+        first = backup.mirror(str(self.home.root))
+        self.home.unflag("mcp-refuses")
+        second = backup.mirror(str(self.home.root))
+        self.assertEqual((first["sent"], first["failed"], second["sent"]), (4, 1, 1))
+        self.assertEqual(len(self.home.stored()), 5)
+
+    def test_given_an_older_resumancer_whose_cli_fails_when_mirrored_then_the_entries_stay_pending(self):
+        self.home.full()
+        self.home.install_cli()
+        self.home.flag("no-mcp")
+        self.home.flag("cli-fails")
+        result = backup.mirror(str(self.home.root))
+        self.assertEqual((result["sent"], result["failed"], result["via"]), (0, 5, "cli"))
+        self.assertEqual(len(backup.pending(str(self.home.root))), 5)
+
+    def test_given_resumancer_saves_an_entry_but_never_answers_when_mirrored_twice_then_nothing_is_saved_twice(self):
+        self.home.full()
+        self.home.install_cli()
+        self.home.flag("mcp-hangs")
+        with mock.patch.object(backup, "MCP_TIMEOUT_SECONDS", 1), \
+                mock.patch.object(backup, "MCP_CLOSE_TIMEOUT_SECONDS", 1):
+            started = time.monotonic()
+            first = backup.mirror(str(self.home.root))
+            took = time.monotonic() - started
+        self.home.unflag("mcp-hangs")
+        second = backup.mirror(str(self.home.root))
+        self.assertEqual((first["sent"], first["failed"], "error" in first), (0, 5, True))
+        self.assertLess(took, 10)
+        self.assertEqual(second["sent"], 5)
+        self.assertEqual(sorted(self.home.stored()), sorted(set(self.home.stored())))
+        self.assertEqual(len(self.home.stored()), 5)
+
+    def test_given_entries_without_a_usable_date_when_mirrored_then_they_are_sent_without_a_backdate(self):
+        self.home.write("contributions.log.md", f"- 2026-02-31 | {OWN} | Fixed the flaky build | behavior: ownership\n")
+        self.home.write("promotion-map.json", {"target": {"target_level": {"value": "Senior Engineer"}}})
+        self.home.install_cli()
+        backup.mirror(str(self.home.root))
+        by_type = {call["type"]: call for call in self.home.calls()}
+        self.assertNotIn("created_at", by_type["goal"])
+        self.assertEqual(by_type["goal"]["content"], "Reach Senior Engineer")
+        self.assertNotIn("created_at", by_type["impact"])
+        self.assertTrue(by_type["impact"]["content"].startswith("2026-02-31: Fixed the flaky build"))
+
+    def test_given_a_result_measured_weeks_before_its_last_edit_when_mirrored_then_it_keeps_the_measured_date(self):
+        self.home.write("measurements.json", [
+            {"id": "export-page", "stage": "after", "work": {"title": "Export page", "link": OWN},
+             "checks": [{"done_at": "2026-10-20"}, {"done_at": None}],
+             "result": {"sentence": "CSV requests fell from 12 to 2 a week"}, "updated_at": "2026-11-30"}])
+        self.home.install_cli()
+        backup.mirror(str(self.home.root))
+        measured = datetime(2026, 10, 20, 12, tzinfo=timezone.utc)
+        self.assertEqual(self.home.calls()[0]["created_at"], int(measured.timestamp() * 1000))
 
     def test_given_mark_only_when_mirrored_then_entries_are_recorded_without_calling_the_cli(self):
         self.home.full()
@@ -221,7 +322,7 @@ class BackupSync(Base):
         self.assertIn("board/data.json", files)
         self.assertIn("resumancer/entries.json", files)
         exported = json.loads((clone / "resumancer" / "entries.json").read_text())
-        self.assertEqual((len(exported), exported[0]), (81, {"content": "from the fake"}))
+        self.assertEqual((len(exported), exported[0]), (EXPORTED_ENTRIES, {"content": "from the fake"}))
 
     def test_given_resumancer_on_but_no_first_mirror_when_synced_then_nothing_is_backfilled(self):
         self.home.full()
@@ -328,7 +429,7 @@ class BackupSync(Base):
         cli = self.home.root / ".resumancer" / "bin" / "resumancer"
         cli.write_text("#!/bin/sh\nexit 1\n")
         backup.sync(str(self.home.root))
-        self.assertEqual(len(json.loads((clone / "resumancer" / "entries.json").read_text())), 81)
+        self.assertEqual(len(json.loads((clone / "resumancer" / "entries.json").read_text())), EXPORTED_ENTRIES)
 
     def test_given_the_board_set_under_the_old_config_name_when_synced_then_it_is_still_backed_up(self):
         self.home.full()
@@ -410,6 +511,14 @@ class CommandLine(Base):
         self.home.full()
         plan = self.cli("mirror-plan")
         self.assertEqual((plan["count"], plan["by_type"]), (5, {"build": 1, "impact": 2, "goal": 2}))
+
+    def test_given_resumancer_installed_when_mirror_runs_from_the_command_line_then_entries_arrive_with_their_dates(self):
+        self.home.full()
+        self.home.install_cli()
+        report = self.cli("mirror")
+        self.assertEqual((report["sent"], report["via"]), (5, "mcp"))
+        self.assertEqual(sum("created_at" in call for call in self.home.calls()), 2)
+        self.assertEqual(self.cli("status")["resumancer"]["pending"], 0)
 
     def test_given_mark_only_on_the_command_line_when_run_then_status_shows_nothing_pending(self):
         self.home.full()
