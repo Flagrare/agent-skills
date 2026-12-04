@@ -179,6 +179,8 @@ def plan_check(home: str, item_id: str, due: str, value: str, verdict: str, toda
 
 
 def plan_skip(home: str, item_id: str, title: str, link: str, kind: str, reason: str, today: str) -> list[dict]:
+    if not item_id:
+        raise ValueError("a skip needs an id: the ticket key, or a short slug of the work's title")
     if kind not in KINDS:
         raise ValueError(f"work kind must be one of {KINDS}")
     if not reason:

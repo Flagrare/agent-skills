@@ -192,6 +192,11 @@ class PlanSkip(unittest.TestCase):
             self.assertEqual(len(items), 1)
             self.assertEqual((items[0]["stage"], items[0]["bet"]["range"]), ("skipped", "130 to 160 a week"))
 
+    def test_given_no_id_when_skipping_then_refuses_and_saves_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaisesRegex(ValueError, "needs an id"):
+                m.plan_skip(d, "", "Guard a hidden price", "docs/backlog/INDEX.md", "project", "nothing to count yet", "2026-10-02")
+
 LOG = ".claude/skills/flagrare/career/contributions.log.md"
 
 
