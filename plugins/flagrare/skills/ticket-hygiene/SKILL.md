@@ -104,6 +104,16 @@ Show one table, then act. Skip tickets that need nothing. The **Action** column 
 
 Apply every **Apply** row (in a scheduled run, mark them "would move" instead). Merge the **Merge** rows that apply (in dependency order, re-reading every review and comment right before each merge, never deleting the branch), and move each merged ticket on with the `merged` rule. Then ask about the **Propose** rows in one `AskUserQuestion` with `multiSelect: true`, one option per move, and apply the ones the user picks. Each option's label is the plain description of the ticket, and its description says the move and why ("finished during this sprint, so it counts here"), with the key at the end. The question names what kind of move it is asking about, never only the keys. **Flag** rows need no answer; they stay in the table.
 
+**Offering a reply to a reviewer.** When a row has an unanswered comment and you draft a reply or ask whether to post one, the message must let the user decide from it alone. Before the draft, give:
+
+1. **Who** said it.
+2. **Where**: the PR named in plain words with its link, the file and line, and a link to the comment itself.
+3. **What the code there does**, in one plain sentence.
+4. **Their words**, verbatim.
+5. **What the reply says and why**, in a sentence.
+
+Then the draft, then one yes/no question. A paraphrase of the comment with a draft under it is not enough: the user cannot tell what is being asked about, so they cannot say whether to post. Ask about one reply at a time.
+
 Close with one line: how many moved, how many merged, and how many are waiting on the user (comments to answer, approvals to merge, deploys to run).
 
 ## Anti-patterns
@@ -116,6 +126,7 @@ Close with one line: how many moved, how many merged, and how many are waiting o
 - **Don't ask about the automatic moves.** A PR opened or a ticket started is not a question. Asking about them is the noise this skill exists to remove.
 - **Don't touch anything but assignee, status and sprint.** Comments and descriptions still need the user's OK.
 - **Don't write in a scheduled run.** Nobody is there to catch a wrong move.
+- **Don't offer a reply without the comment's context.** A draft needs who said what, where (PR, file, line, comment link) and about which code. Field-tested the hard way: a sweep offered a reply to a reviewer's one-line question with only the question and the draft, and the user answered that they had asked for this before and could not decide whether to post it without knowing who said what, where, about what.
 - **Don't refer to a ticket by its key alone.** Field-tested the hard way: a sprint question offered "PROJ-1029 + PROJ-1048", "PROJ-1123" and "PROJ-1099" as options, and the user stopped the run: "I don't understand tickets by number. I need context."
 
 ## Flow position
