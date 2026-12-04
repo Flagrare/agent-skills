@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.106.0: 2026-12-04
+
+Every id the caller sends has to prove whose it is.
+
+### Improved Skills
+
+- **`/flagrare:atdd-plan` checks every id the caller sends**: the plan asked who else reads each write, but never which ids came from the request, so an id nested inside a sent record could reach a write with nobody checking who owns it. A new Step 2.6 lists every id the change takes from outside (route and query parameters, body fields, ids nested inside a sent record, headers, webhook and queue payloads), cites the check that stops another account's id, adds one by reusing the codebase's own ownership check when none exists, and makes the refusal an acceptance test or a "must also hold" line. Field-tested the hard way: a sync push checked that each record belonged to the caller but took the record's parent id straight from the request, so any account could file records under another account's parent; a reviewer found it after the code was written.
+- **`/flagrare:implementation-review` and `/flagrare:wrap-up` sweep for IDOR on every run**: the security check listed IDOR in its taxonomy but had no step that made it look. Check 7 now traces every id the caller sends to the read or write it feeds, cites its ownership check, and reports how many it traced in the coverage line; an id the caller chooses with no check meets the confidence gate, because the exploit is sending another account's id. Check 3 gains an "another account's id" scenario, so the refusal is tested, not just written.
+
 ## 1.105.1: 2026-12-04
 
 A reply comes with the comment it answers.
