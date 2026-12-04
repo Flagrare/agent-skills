@@ -73,7 +73,7 @@ Call `/flagrare:implementation-review`. This runs nine parallel subagent checks:
 4. Test philosophy (Kent Dodds Testing Trophy)
 5. SOLID violations
 6. Clean Code violations
-7. Security (pulls in `/flagrare:security-audit`)
+7. Security (pulls in `/flagrare:security-audit`, and traces every id the caller sends to its ownership check)
 8. Independent walk (an agent that never sees the plan walks the flow)
 9. Falsified tests (break the covered code, confirm each test fails)
 

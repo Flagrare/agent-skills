@@ -1,6 +1,6 @@
 ---
 name: atdd-plan
-description: "Produce an ATDD-first implementation plan in Claude Code's native plan mode, with named design patterns called out where they earn their keep. The skill enters plan mode automatically (via the EnterPlanMode tool), runs /flagrare:codebase-explore to ground the plan in the actual codebase, checks every write the change makes (who else reads it, what it assumes about the data already there), then produces a plan-mode plan that MUST include all three: (1) 3-5 acceptance tests in plain English defining 'done' before any implementation, written behavior-first against the public API only; (2) any non-trivial structural decisions named as design patterns with a one-line rationale; and (3) the cheap SOLID and Clean Code wins in the code it extends (a rule kept in two places by hand, parallel maps, a sibling that does it better), planned inline instead of copying the local pattern's weakness. Plan mode's native approve/edit/reject button UI is the close, ExitPlanMode is how the skill ends. Use whenever the user wants to plan a feature, fix, or refactor, 'how should we implement X', 'plan this', 'let's design X', 'where do we start on Y'. Tests follow Kent Dodds Testing Trophy: behavior over implementation, integration-heavy, public-API-only, refactor-proof. The skill stops at the plan; it does not write implementation code."
+description: "Produce an ATDD-first implementation plan in Claude Code's native plan mode, with named design patterns called out where they earn their keep. The skill enters plan mode automatically (via the EnterPlanMode tool), runs /flagrare:codebase-explore to ground the plan in the actual codebase, checks every write the change makes (who else reads it, what it assumes about the data already there) and every id the caller sends (which check stops another account's id), then produces a plan-mode plan that MUST include all three: (1) 3-5 acceptance tests in plain English defining 'done' before any implementation, written behavior-first against the public API only; (2) any non-trivial structural decisions named as design patterns with a one-line rationale; and (3) the cheap SOLID and Clean Code wins in the code it extends (a rule kept in two places by hand, parallel maps, a sibling that does it better), planned inline instead of copying the local pattern's weakness. Plan mode's native approve/edit/reject button UI is the close, ExitPlanMode is how the skill ends. Use whenever the user wants to plan a feature, fix, or refactor, 'how should we implement X', 'plan this', 'let's design X', 'where do we start on Y'. Tests follow Kent Dodds Testing Trophy: behavior over implementation, integration-heavy, public-API-only, refactor-proof. The skill stops at the plan; it does not write implementation code."
 ---
 
 # ATDD Plan
@@ -94,6 +94,14 @@ A reader the change can break becomes an acceptance test ("a change at one store
 
 Field-tested the hard way, twice: a rate change at one store of a chain deleted the price at every other store sharing the item's id, because a trigger matched on that id alone; and a link to an item page was planned for every request when most requests came from stores that don't have that page. Both plans read the code they changed. Neither asked who else read the rows, or what the existing data looked like.
 
+### Step 2.6: Check every id the caller sends
+
+List every id the change takes from outside the system: route and query parameters, body fields, ids nested inside a record the caller sends (a parent, an owner, a tenant, a folder), headers, and webhook or queue payloads. For each one, find the check that the caller may read or change the record it names, and cite it with file and line. Look hardest at nested ids: a handler that checks who owns the record it was sent often writes that record's parent id without looking it up.
+
+When an id has no check, the plan adds one, reusing the check that already decides ownership in this codebase (non-negotiable 3). Each id gets an acceptance test or a "must also hold" line in the form "a request naming another account's X is refused and changes nothing of theirs". If the change takes no ids from the caller, say so in one line.
+
+Field-tested the hard way: a sync push checked that each record it received belonged to the caller, but took the record's parent id straight from the request. Any account could file its records under another account's parent. The plan never listed the ids the push accepted, and a reviewer found the gap after the code was written.
+
 ### Step 3: Confirm scope (lightweight gate)
 
 Before writing the plan, post a 3-5 sentence synthesis of what you understood:
@@ -121,6 +129,7 @@ Write a plan-mode plan. Follow Claude Code's normal plan-mode conventions for sh
 3. **Plan the easy wins** from non-negotiable 3 inline, in the step they belong to, and list bigger improvements as follow-ups. Or say in one line that the code being extended has none.
 4. When the opening context carries a bet from `/flagrare:measure-impact` whose tracking does not exist yet, add the event or metric as an early step and one acceptance test that it records the change. Without a bet, add nothing.
 5. **Carry the Step 2.5 answers**: each reader the change could break is covered by an acceptance test or named in the step that protects it, and each data check appears next to the decision it shaped, with its number. When a check found data already damaged by the problem being fixed, plan the repair (or say why not) in the same change.
+6. **Carry the Step 2.6 answers**: each id the caller sends names its ownership check in the step that reads or writes with it, and the refusal of another account's id is tested.
 
 **Do NOT add**:
 

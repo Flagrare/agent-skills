@@ -96,6 +96,7 @@ For every behavior introduced or changed in the staged diff, work through this s
 | Error path | For every success path, is the corresponding failure path tested? |
 | Idempotency | If the operation can be called twice, is that safe? Is it tested? |
 | Order sensitivity | Does the result depend on call order? Is that documented and tested? |
+| Another account's id | For every id the caller sends, is a request naming someone else's record refused, and is that tested? |
 | Concurrent access | If the code will be called from multiple threads/tasks, is that safe? Is it tested? (Only if relevant.) |
 
 Flag missing scenarios. Not every category applies to every change, exercise judgment, but don't skip a category without a reason.
@@ -191,6 +192,8 @@ Pull in the full content of `/flagrare:security-audit` and apply it to the stage
 
 The one rule: **only report a finding with a concrete exploit path, and only when over 80% confident it is actually exploitable.** A security check that flags theoretical issues gets ignored; keep it to what a security engineer would confidently raise. Review what the change *newly introduces*, not pre-existing issues the diff sits near.
 
+**IDOR sweep, every run.** Before the general pass, list every id the diff takes from the caller: route and query parameters, body fields, ids nested inside a record the caller sends (a parent, an owner, a tenant, a folder), headers, and webhook or queue payloads. Trace each one to the read or write it feeds, and cite the check that the caller may touch the record it names. Put the count in the coverage line ("N caller ids traced"). An id the caller chooses that reaches a read or write with no ownership check meets the confidence gate: the exploit is sending another account's id. Nested ids are where this hides, because a handler that checks who owns the record it was sent often writes that record's parent id without looking it up.
+
 When a lockfile changed, run the repo's native dependency auditor (scoped to the changed packages so the gate stays fast) and degrade gracefully to an advisory flag if the auditor is not installed.
 
 Return findings in the house line format. HIGH and MEDIUM severity block; LOW is advisory.
@@ -252,7 +255,7 @@ Check 6 · Clean Code
   ✓ No violations  |  ✗ [file:line]: [issue]
 
 Check 7 · Security
-  ✓ No vulnerabilities in the diff  |  ✗ [file:line]: [category] ([severity]), [exploit in a phrase] + fix  |  ⚠ [lockfile moved / auditor unavailable]
+  ✓ No vulnerabilities in the diff, N caller ids traced to their ownership checks  |  ✗ [file:line]: [category] ([severity]), [exploit in a phrase] + fix  |  ⚠ [lockfile moved / auditor unavailable]
 
 Check 8 · Independent walk
   ✓ Every condition it found is handled and tested  |  ✗ [condition]: not handled / not tested, [why it matters]
