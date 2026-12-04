@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.105.1: 2026-12-04
+
+A reply comes with the comment it answers.
+
+### Improved Skills
+
+- **`/flagrare:ticket-hygiene` shows the comment before the reply it drafts**: when a sweep found an unanswered review comment, it offered a draft with a paraphrase of the question above it, so the user could not tell who asked what, on which PR, about which code, and could not decide whether to post. Now every offered reply comes after five things: who said it, where (the PR in plain words with its link, the file and line, a link to the comment), what the code there does in one plain sentence, the reviewer's words verbatim, and what the reply says and why. Then the draft and one yes/no question, one reply at a time. Field-tested the hard way: a sweep offered a reply to a reviewer's one-line question with only the question and the draft, and the user said they had asked for this before and could not decide without knowing who said what, where, about what.
+
 ## 1.105.0: 2026-12-04
 
 Look around before you build.
