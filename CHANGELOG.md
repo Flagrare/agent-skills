@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.106.1: 2026-12-04
+
+A skip has to say what it skipped.
+
+### Fixed
+
+- **`/flagrare:measure-impact` refuses a skip with no id**: saving a measurement already required an id, but `skip` accepted an empty one. The record then had no name the reminders could match, and a second skip with no id would have overwritten it. Now `skip` refuses and asks for the ticket key, or a short slug of the work's title when there is no ticket. Field-tested the hard way: a skip for a backlog project with no ticket was saved with an empty id.
+
 ## 1.106.0: 2026-12-04
 
 Every id the caller sends has to prove whose it is.
