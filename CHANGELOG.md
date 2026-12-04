@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.105.0: 2026-12-04
+
+Look around before you build.
+
+### New Skills
+
+- **`/flagrare:benchmark` surveys how others solve the problem in front of you, then recommends what fits this codebase**: asking "what's out there?" in chat got an answer from memory, confident and unchecked, and it had to be asked again for every new problem. Now one skill frames the question from the code (the stack, the data, who writes it, what is offline), sends one research agent per group of the field in parallel (products with the same user problem, engines and libraries, papers and standards), maps what the code really does while they run, and keeps only claims a fetched primary source supports. Unverified items stay in the catalog marked as such and never count as support, and authors or dates nobody saw on the page become "unknown". The sources go to `docs/research/` through `/flagrare:research-catalog`, and the synthesis names the patterns, which one wins for this kind of problem and why, a recommendation mapped to each constraint, what is fragile, and what each open issue becomes. It hands off to `/flagrare:one-for-all` or `/flagrare:atdd-plan` when a design follows. Field-tested the hard way: a sync design for short records found that the field detects conflicts with a server-assigned version, while the code compared device clocks in two places, one of them unreported; the verification step also caught author names the agents had filled in without seeing them.
+
 ## 1.104.0: 2026-12-03
 
 A career record that starts when your job did.
