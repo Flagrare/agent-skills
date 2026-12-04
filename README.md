@@ -172,7 +172,7 @@ Tickets move with the work. `/flagrare:work-prep` moves the ticket to in progres
 
 The career skills sit outside this cycle and run on their own schedule: `/flagrare:career` runs whichever of `/flagrare:promotion`, `/flagrare:opportunity-scan` and `/flagrare:impact-scan` are due.
 
-Working alone, with no ticket and no reviewer, start with `/flagrare:one-for-all` instead of `/flagrare:work-prep`: it does the design step the team's doc and review would have done, then hands off to `/flagrare:atdd-plan`, and the rest of the cycle is the same.
+Working alone, with no ticket and no reviewer, start with `/flagrare:one-for-all` instead of `/flagrare:work-prep`: it does the design step the team's doc and review would have done, then hands off to `/flagrare:atdd-plan`, and the rest of the cycle is the same. When the problem is one other products have already met, run `/flagrare:benchmark` first: its recommendation and sources feed the design step.
 
 `/flagrare:research-catalog` slots in wherever external research happens. `/flagrare:pr-reviewer` runs when reviewing someone else's PR. `/flagrare:open-pr` runs when you're ready to push and get reviewed. `/flagrare:tdd-writer` and `/flagrare:ticket-creator` run during planning phases for larger projects. `/flagrare:update` refreshes skills from GitHub; `/flagrare:uninstall` removes everything cleanly.
 

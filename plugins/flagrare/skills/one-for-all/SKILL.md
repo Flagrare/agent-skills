@@ -74,7 +74,7 @@ Sort every open choice in the draft into two piles:
 
 Put the costly ones to the user in **one `AskUserQuestion` call, at most 4 questions**, each with the option you recommend first and labeled "(Recommended)", so accepting it is one click. Include any Step 0 input you couldn't settle. Ask a second round only when an answer opens a new costly decision. Never ask about a fact (Step 1) or a cheap choice.
 
-For the single biggest decision, when the options are not obvious, you may design it three ways first: three subagents, each with a different constraint (smallest interface, most flexible, simplest for the most common case), then recommend one or a hybrid with the reason.
+For the single biggest decision, when the options are not obvious, you may design it three ways first: three subagents, each with a different constraint (smallest interface, most flexible, simplest for the most common case), then recommend one or a hybrid with the reason. When other products have already met the problem, run `/flagrare:benchmark` first, so the options come from the field rather than from memory.
 
 Record each decision in the document: the options, the pick and why it won. Only decisions that are costly to reverse get this; a record for an obvious choice is noise.
 

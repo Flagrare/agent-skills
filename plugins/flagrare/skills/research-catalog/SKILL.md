@@ -147,3 +147,4 @@ The point of the catalog is utility for a human reader who didn't do the researc
 
 - `/flagrare:staleness-audit`, pre-commit check that includes a "if research was conducted, was it cataloged?" step.
 - `/flagrare:release-check`, post-commit, separate concern.
+- `/flagrare:benchmark`, a full survey of how others solve a design problem; it calls this skill to catalog its sources.
