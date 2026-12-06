@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.107.0: 2026-12-06
+
+The board moves with the work, even where there is no branch to read.
+
+### Improved Skills
+
+- **`/flagrare:wrap-up` ends with `/flagrare:ticket-hygiene`**: its only ticket step read a key from the branch name or the commits, so in a repo that tracks work in GitHub issues and works on detached worktrees it never fired. A new last step runs ticket-hygiene once for each ticket the work touched: the key in the branch or commits, the ticket the user named when asking (`#132` or a bare `132` included), and every ticket filed during the session. It runs after the fixes picked from the report and before the commit, and a tracker that cannot be reached never blocks the commit. Field-tested the hard way: the issue being fixed stayed in Todo, two issues filed that session never reached the board, and the user asked "are you updating tickets as we go?"
+- **`/flagrare:ticket-hygiene` works with GitHub issues on a project board**: it read only Jira and Linear keys (`PROJ-123`) and judged the work by PRs. It now takes `#123`, reads an issue's status from the `Status` field of the project its repo's issues go on, adds an issue the user is working on or filed to that board when it is missing, and, in a repo that pushes straight to its default branch, counts a commit there that names the issue (`Closes #123`) as a merged PR. An issue GitHub closed from such a commit stays closed. The board for each repo is found once and cached in the shared config (`tickets.github_projects`).
+
 ## 1.106.1: 2026-12-04
 
 A skip has to say what it skipped.
