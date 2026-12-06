@@ -1,6 +1,6 @@
 ---
 name: ticket-hygiene
-description: "Match the user's tickets with the real state of their work and fix the gaps. Pairs every open ticket assigned to the user with its PRs (open, draft, merged, closed), works out the stage the work is really at (started, in review, merged, done), and shows each ticket's status next to the one it should have. It also finds what is keeping each piece of work from its next stage: approved PRs that are ready to merge, review comments nobody answered, failing checks, conflicts, reviews that never came, merges waiting on a deploy. Forward moves backed by a PR are applied right away; done, reopened, unassigned and stale tickets are proposed. Also takes one ticket (`PROJ-123`) or an event (`merged PROJ-123`, `deployed PROJ-123`). Use when the user says 'ticket hygiene', 'sync my tickets', 'are my tickets up to date', 'move my tickets', 'fix ticket statuses', 'the PR merged', 'it's deployed', or right after a merge or deploy of their work. Also for a scheduled hygiene run, which only reports."
+description: "Match the user's tickets with the real state of their work and fix the gaps. Pairs every open ticket assigned to the user with its PRs (open, draft, merged, closed), works out the stage the work is really at (started, in review, merged, done), and shows each ticket's status next to the one it should have. It also finds what is keeping each piece of work from its next stage: approved PRs that are ready to merge, review comments nobody answered, failing checks, conflicts, reviews that never came, merges waiting on a deploy. Forward moves backed by a PR are applied right away; done, reopened, unassigned and stale tickets are proposed. Also takes one ticket (`PROJ-123`, or `#123` where work is tracked in GitHub issues) or an event (`merged PROJ-123`, `deployed PROJ-123`). Works with Jira, Linear and GitHub issues on a project board, including repos that push straight to their default branch without PRs. /flagrare:wrap-up calls it last, once per ticket the work touched. Use when the user says 'ticket hygiene', 'sync my tickets', 'are my tickets up to date', 'move my tickets', 'fix ticket statuses', 'the PR merged', 'it's deployed', or right after a merge or deploy of their work. Also for a scheduled hygiene run, which only reports."
 ---
 
 # Ticket hygiene
@@ -14,13 +14,15 @@ A status that matches its PR is only half the answer. A ticket in review whose P
 ## Modes
 
 - **Sweep** (no args): every open ticket assigned to the user, plus every ticket the user's recent PRs mention.
-- **One ticket** (`PROJ-123`): the same checks for that ticket only.
+- **One ticket** (`PROJ-123`; `#123`, `owner/repo#123` or a bare number where the tracker is GitHub issues): the same checks for that ticket only. `/flagrare:wrap-up` runs this mode last, once per ticket its work touched.
 - **Event** (`merged PROJ-123`, `deployed PROJ-123`, `verified PROJ-123`): the user is telling you something happened. Use it as evidence for that ticket, then run the one-ticket checks.
 - **Scheduled** (started by `/loop`, a schedule or another agent, or args contain `scheduled`): run the sweep, write nothing, and list the moves for the user.
 
 ## Step 1: Load the config and the tracker
 
 Read `~/.claude/skills/flagrare/config.json` (`github_login`, `repo_scope`, and the `tickets` block). Find the tracker MCP or CLI the same way `/flagrare:intake` Step 0 does. With no tracker reachable, say so in one line and stop.
+
+**GitHub issues as the tracker.** When the repo's own instructions (`CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`) say work is tracked in its GitHub issues, or the ticket given is `#123` or a bare number, the tracker is `gh`. An issue's status is the `Status` field of the GitHub Project its repo's issues go on (`gh project field-list`, `gh project item-list`, `gh project item-edit`); find that project once, as "Shared config" in LIFECYCLE.md says. With no project, open and closed are the only statuses, and the only moves are the ones closing and reopening make.
 
 ## Step 2: Collect tickets and PRs
 
@@ -29,6 +31,7 @@ Run these in parallel.
 **Tickets.** Open tickets assigned to the user, not in a Done-category status.
 - Jira: `assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC`
 - Linear: assignee is me, state type not `completed` or `canceled`
+- GitHub issues: `gh issue list --repo <owner/repo> --assignee @me --state open --json number,title,url,updatedAt --limit 100` for each repo in scope, and each one's `Status` from `gh project item-list <number> --owner <owner> --format json`
 - Others: the equivalent filter
 
 **PRs.** The user's PRs in the configured repo scope:
@@ -40,6 +43,8 @@ gh search prs --author "@me" --owner <org from repo_scope> --state closed --clos
 ```
 
 Get each PR's branch name with `gh pr view <url> --json headRefName,body,mergeCommit`. Closed PRs that also appear in the merged list are merged, not abandoned.
+
+**Default-branch commits**, for repos that push straight to their default branch instead of opening PRs: `git fetch` and `git log origin/<default> --since=<14 days ago> --format='%H %s%n%b'`. Uncommitted work in the session's working tree counts as started.
 
 **Review state**, for every open PR:
 
@@ -54,7 +59,7 @@ For each PR, note: the review decision, who is still requested, whether checks p
 
 ## Step 3: Pair them
 
-A PR belongs to a ticket when the ticket key appears in its branch name, title or body. Use the project keys from the tickets in Step 2 to build the pattern (`\b(PROJ|OPS)-\d+\b`). One ticket can have several PRs and a PR can mention several tickets; keep all the pairs.
+A PR belongs to a ticket when the ticket key appears in its branch name, title or body. Use the project keys from the tickets in Step 2 to build the pattern (`\b(PROJ|OPS)-\d+\b`); for GitHub issues the key is `#123` or `owner/repo#123`. In a repo that pushes straight to its default branch, a commit there that names the key (`Closes #123`, `#123`) counts as a merged PR. One ticket can have several PRs and a PR can mention several tickets; keep all the pairs.
 
 Then work out each ticket's stage from its PRs, using "What stage the work is at" in LIFECYCLE.md.
 
@@ -73,6 +78,8 @@ Then work out each ticket's stage from its PRs, using "What stage the work is at
 | Ticket is `started` or later, no PR, nothing touched it in 5 working days | **Flag** as stale |
 | Ticket is `in_review` or later but has no PR at all | **Flag**: a PR may be missing the key |
 | PR with no ticket key | **Flag**: the PR needs a ticket |
+| An issue the user is working on or filed is not on the project board the repo's issues go on | **Apply**: add it to the board, at the status of its stage (To Do when nobody has started it) |
+| GitHub closed the issue from a `Closes #123` commit or a merged PR | Nothing: the repo closes issues on merge by its own rule, so don't propose reopening it to wait for a check |
 | Ticket unassigned but a user's PR references it | **Propose** assigning it to the user |
 | Open PR approved, checks green, merges cleanly, no unanswered comment | **Merge**: apply when `merge_approved` is true (re-read every review and comment first), otherwise propose |
 | Open PR approved, but a comment is unanswered | **Flag**: quote each one in a line and say it must be answered (or the user says to merge anyway) before it merges |

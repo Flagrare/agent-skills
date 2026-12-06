@@ -1,6 +1,6 @@
 ---
 name: wrap-up
-description: "Post-implementation quality gate. Runs automated checks (tests, lint, types), invokes /flagrare:implementation-review for the nine-check parallel review, culls every code comment in the diff that is not a trap-preventer, then performs additional SOLID and Clean Code review on any findings not covered. Use when the user says 'wrap up', 'review changes', 'check my work', 'am I done', or after completing an implementation task."
+description: "Post-implementation quality gate. Runs automated checks (tests, lint, types), invokes /flagrare:implementation-review for the nine-check parallel review, culls every code comment in the diff that is not a trap-preventer, then performs additional SOLID and Clean Code review on any findings not covered, and ends with /flagrare:ticket-hygiene for every ticket the work touched. Use when the user says 'wrap up', 'review changes', 'check my work', 'am I done', or after completing an implementation task."
 ---
 
 # Wrap-up
@@ -183,11 +183,8 @@ Merge automated check results, `/flagrare:implementation-review` findings, and s
 ### Summary
 - {N} blocking issues (must fix)
 - {M} suggestions (should consider)
-- Ticket: {KEY} is {status}
 - Overall: Ready to commit / Needs attention
 ```
-
-**Ticket line.** If the branch name or commits carry a ticket key, read its status. Code exists, so the work has started: if the ticket is still before `started` (To Do, Backlog), move it now, following `<plugin root>/lib/tickets/LIFECYCLE.md` (the plugin root is two directories above this skill's base directory). Anything at or past `started` stays as it is; `/flagrare:open-pr` moves it to review.
 
 ### Step 6: Offer Fixes
 
@@ -205,6 +202,16 @@ Comment deletions are not on this menu: Step 3 already applied them. If the user
 
 Do not render these as a numbered prose list and wait, use the tool so the user gets buttons and the turn doesn't end ambiguously. Field-tested the hard way: the menu read "Fix the automated check errors / Apply the review suggestions / Both / Skip", and the user said that nearly every time, the skill asked whether to address the findings without saying what they were.
 
+### Step 7: Ticket hygiene, last
+
+Wrap-up always ends with `/flagrare:ticket-hygiene`: after the fixes picked in Step 6 are applied, or straight after the report when there were none, and before anything is committed. Run it in one-ticket mode once for each ticket this work touched:
+
+- the key in the branch name or the commits;
+- the ticket the user named when asking for the work, in the form they gave it (`PROJ-123`, `#132`, or a bare `132` in a repo that tracks its work in GitHub issues);
+- every ticket filed during the session, follow-ups found along the way included.
+
+Not a sweep: one call per ticket keeps the run short and every move about this work. Hygiene applies the forward moves the rules in `<plugin root>/lib/tickets/LIFECYCLE.md` allow (code exists, so a ticket still in To Do moves to `started`; an issue filed this session goes on the board the repo's other issues are on) and lists what it proposes. Close the wrap-up with its one-line results. With no tracker reachable, say so in one line; that never blocks the commit.
+
 ---
 
 ## Anti-patterns
@@ -216,6 +223,7 @@ Do not render these as a numbered prose list and wait, use the tool so the user 
 - Don't stop at the generic checks. A repo that ships its own skills or review rules expects them to run, and the user shouldn't have to ask.
 - Don't keep a comment because it is a "why". Most whys are provenance. The only why that survives is the one whose absence lets a reader break something they cannot see.
 - Don't ask "apply the suggestions?" without naming them. Each finding is its own option, with what's wrong and the fix, because the question dialog may be all the user sees.
+- Don't finish without Step 7, and don't look for tickets only in the branch name. Field-tested the hard way: the only ticket step read a key from the branch name or commits, which never fired in a repo that tracks work in GitHub issues and works on detached worktrees. The issue being fixed stayed in Todo, two issues filed that session never reached the board, and the user asked "are you updating tickets as we go?"
 - Don't leave comment deletions for the reviewer to request. "Does this file need all these comments?" on a PR means Step 3 was skipped.
 
 ---
@@ -233,6 +241,8 @@ Do not render these as a numbered prose list and wait, use the tool so the user 
      |--- Step 3: comment cull (delete by default)
      |--- Step 4: supplementary review
      |--- Step 5: combined report
+     |--- Step 6: offer fixes, apply the ones picked
+     |--- Step 7: /flagrare:ticket-hygiene for each ticket the work touched
      |
      v
 git commit

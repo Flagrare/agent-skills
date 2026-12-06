@@ -22,7 +22,7 @@ Changes requested on a PR keep the ticket at `in_review`: the PR is still the pl
 
 ## What stage the work is at
 
-Read it from the PRs linked to the ticket (the key in the branch name, PR title or PR body):
+Read it from the PRs linked to the ticket (the key in the branch name, PR title or PR body). In a repo that pushes straight to its default branch, a commit there that names the key counts as a merged PR:
 
 - **No PR, but the user started it** (work-prep ran, a branch exists, commits reference it): `started`.
 - **At least one PR open, draft or not**: `in_review`.
@@ -32,7 +32,7 @@ Read it from the PRs linked to the ticket (the key in the branch name, PR title 
 
 ## Picking the real status for a stage
 
-1. Read the ticket's current status and the moves the tracker allows from it (Jira: list the issue's transitions; Linear: the team's workflow states; others: their equivalent).
+1. Read the ticket's current status and the moves the tracker allows from it (Jira: list the issue's transitions; Linear: the team's workflow states; GitHub issues: the options of the `Status` field on the repo's project, from `gh project field-list`; others: their equivalent).
 2. Look for a cached name in `tickets.status_map.<project>.<stage>` in the shared config (below). If the name is cached and a move to it is available, use it.
 3. Otherwise match by name, ignoring case:
    - `started`: In Progress, Doing, Started, In Development
@@ -64,6 +64,9 @@ The cache lives under a top-level `tickets` key in `~/.claude/skills/flagrare/co
     "merged_auto": false,
     "add_to_active_sprint": false,
     "sprint_board": null,
+    "github_projects": {
+      "acme/web": { "owner": "acme", "number": 1 }
+    },
     "status_map": {
       "ENG": {
         "started": "In Progress",
@@ -80,4 +83,5 @@ The cache lives under a top-level `tickets` key in `~/.claude/skills/flagrare/co
 - `merge_approved`: merge an approved PR whose checks pass, that merges cleanly and has no unanswered comment, without asking. Ask the first time one is ready and store the answer.
 - `merged_auto`: move a ticket to `merged` without asking once all its PRs merge. Ask the user the first time a ticket reaches `merged` and store the answer.
 - `add_to_active_sprint` and `sprint_board`: when a ticket reaches `started` and the tracker has sprints, put it in the active sprint of that board if it is not in one.
+- `github_projects`: for a repo tracked in GitHub issues, the project board its issues go on. Find it the first time it is needed (`gh project list --owner <org>`, then the one whose items include the repo's recent issues); ask when several match, and cache the answer. The project's title is its key in `status_map`.
 - `status_map`: one entry per project key. Missing stages are found by name and cached the first time they are needed.

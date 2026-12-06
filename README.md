@@ -62,7 +62,7 @@ After this one-time bootstrap, `/flagrare:update` works for all future versions 
 
 `/flagrare:security-audit` is the collection's security pass. It reviews the staged diff for HIGH-confidence, concretely exploitable vulnerabilities (injection, broken authn/authz, secrets and data exposure, unsafe deserialization, crypto misuse, SSRF), scoped to the change plus its trust boundary, and audits dependencies with the repo's own package manager when a lockfile moved (degrading to an advisory flag when the auditor is not installed). Every finding carries a concrete exploit path; theoretical noise is dropped. Runs as Check 7 of `/flagrare:implementation-review` and standalone on demand.
 
-`/flagrare:wrap-up` runs automated checks (tests, lint, types), invokes `/flagrare:implementation-review`, then layers additional SOLID and Clean Code review for anything not covered. The combined report tells you whether to commit or fix first.
+`/flagrare:wrap-up` runs automated checks (tests, lint, types), invokes `/flagrare:implementation-review`, then layers additional SOLID and Clean Code review for anything not covered. The combined report tells you whether to commit or fix first, and it ends with `/flagrare:ticket-hygiene` for every ticket the work touched.
 
 `/flagrare:release-check` detects the project's release mechanism, decides whether a release is due, and drafts a semver bump with a value-focused changelog entry.
 
@@ -80,7 +80,7 @@ After this one-time bootstrap, `/flagrare:update` works for all future versions 
 
 `/flagrare:open-pr` creates a pull request that follows the repo's PR template. It reads `.github/PULL_REQUEST_TEMPLATE.md`, fetches linked tickets for context (tracker-agnostic), and fills each section with narrative prose (not file enumerations). Descriptions explain what changed from both a product and code perspective, link relevant tickets, and include specific testing notes.
 
-`/flagrare:ticket-hygiene` keeps your tickets in step with your work. It pairs every open ticket assigned to you with its PRs, works out where the work really is (started, in review, merged, done), and shows each ticket's status next to the one it should have. Moves a PR backs are applied right away; done, reopened, unassigned and stale tickets are proposed. Done always needs proof the change works in production, not just a deploy. Pass a ticket (`PROJ-123`) or an event (`merged PROJ-123`) to check one.
+`/flagrare:ticket-hygiene` keeps your tickets in step with your work. It pairs every open ticket assigned to you with its PRs, works out where the work really is (started, in review, merged, done), and shows each ticket's status next to the one it should have. Moves a PR backs are applied right away; done, reopened, unassigned and stale tickets are proposed. Done always needs proof the change works in production, not just a deploy. Pass a ticket (`PROJ-123`, or `#123` for GitHub issues) or an event (`merged PROJ-123`) to check one. It also works with GitHub issues on a project board, including repos that push straight to main without PRs.
 
 `/flagrare:daily-code-review` reports on your team's open PRs. It queries GitHub for every open PR across a configured roster, classifies each by staleness (>24h pod-wide, >12h yours-to-touch) and review state, and renders three sections: stale PRs needing action, PRs needing your attention (yours to review or yours to merge), and parked drafts. First run prompts for the GitHub org and team members, then saves the config under the skill for future runs.
 
