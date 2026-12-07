@@ -47,6 +47,7 @@ Read it from the PRs linked to the ticket (the key in the branch name, PR title 
 
 - **Only the user's own ticket.** It is assigned to the user, or it is unassigned and the user is starting it now, in which case assign it to them first. A ticket assigned to someone else gets a one-line note, not a move.
 - **Only assignee and status** (and the sprint, when `add_to_active_sprint` is on). Description, comments, labels and every other field still need the user's OK.
+- **Every forward move ends in the active sprint**, when `add_to_active_sprint` is on. That holds for `started`, `in_review` and `merged` alike, and for a move made by hand as much as one made by a skill. Before saying the move is done, check whether the ticket is in an open sprint (Jira: `sprint in openSprints()`), and add it to the active sprint of `sprint_board` if not. Where the tracker takes the sprint in the same call as the status change, do both at once. Field-tested the hard way: two tickets moved to In Progress and Needs Code Review stayed in the backlog, because the sprint step sat in the config notes below and only named `started`. The user found them missing from the board.
 - **Work tickets only.** Epics and parent tickets follow their children; leave them alone.
 - **Read the status right before writing.** A teammate may have moved it a minute ago.
 - **Forward only.** If the ticket is already at or past the target, leave it, even when the status is not the one this file would pick. A teammate's status wins.
@@ -82,6 +83,6 @@ The cache lives under a top-level `tickets` key in `~/.claude/skills/flagrare/co
 
 - `merge_approved`: merge an approved PR whose checks pass, that merges cleanly and has no unanswered comment, without asking. Ask the first time one is ready and store the answer.
 - `merged_auto`: move a ticket to `merged` without asking once all its PRs merge. Ask the user the first time a ticket reaches `merged` and store the answer.
-- `add_to_active_sprint` and `sprint_board`: when a ticket reaches `started` and the tracker has sprints, put it in the active sprint of that board if it is not in one.
+- `add_to_active_sprint` and `sprint_board`: when the tracker has sprints, every forward move puts the ticket in the active sprint of that board if it is not in one (see "Rules on every move").
 - `github_projects`: for a repo tracked in GitHub issues, the project board its issues go on. Find it the first time it is needed (`gh project list --owner <org>`, then the one whose items include the repo's recent issues); ask when several match, and cache the answer. The project's title is its key in `status_map`.
 - `status_map`: one entry per project key. Missing stages are found by name and cached the first time they are needed.

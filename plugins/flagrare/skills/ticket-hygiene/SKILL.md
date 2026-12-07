@@ -79,6 +79,7 @@ Then work out each ticket's stage from its PRs, using "What stage the work is at
 | Ticket is `in_review` or later but has no PR at all | **Flag**: a PR may be missing the key |
 | PR with no ticket key | **Flag**: the PR needs a ticket |
 | An issue the user is working on or filed is not on the project board the repo's issues go on | **Apply**: add it to the board, at the status of its stage (To Do when nobody has started it) |
+| `add_to_active_sprint` is on and a ticket at `started`, `in_review` or `merged` is in no open sprint | **Apply**: add it to the active sprint of `sprint_board` |
 | GitHub closed the issue from a `Closes #123` commit or a merged PR | Nothing: the repo closes issues on merge by its own rule, so don't propose reopening it to wait for a check |
 | Ticket unassigned but a user's PR references it | **Propose** assigning it to the user |
 | Open PR approved, checks green, merges cleanly, no unanswered comment | **Merge**: apply when `merge_approved` is true (re-read every review and comment first), otherwise propose |
