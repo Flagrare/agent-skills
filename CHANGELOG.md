@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.107.1: 2026-12-07
+
+A ticket that moves forward lands on the board, not in the backlog.
+
+### Fixed Skills
+
+- **`/flagrare:open-pr`, `/flagrare:work-prep` and `/flagrare:ticket-hygiene`, the sprint step on every move**: the rule that puts a ticket in the active sprint lived in the config notes and only named the move to `started`. So a ticket moved to review, or moved by hand outside a skill, could change status and stay in the backlog. Field-tested the hard way: two tickets went to In Progress and Needs Code Review in one session, and the user found both missing from the sprint. The sprint check is now one of the rules on every move, for every forward stage, with the status and the sprint set in one call where the tracker allows it. `/flagrare:ticket-hygiene` also adds any started, in-review or merged ticket that sits in no open sprint.
+
 ## 1.107.0: 2026-12-06
 
 The board moves with the work, even where there is no branch to read.
