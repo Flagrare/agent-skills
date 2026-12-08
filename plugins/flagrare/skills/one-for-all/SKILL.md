@@ -113,7 +113,9 @@ Design without tickets is work nobody can track: which slice is done, which is n
 - **No tracker, one slice**: build the brief below and offer `/flagrare:atdd-plan`.
 - **No tracker, several slices**: one plan can't hold them, since `/flagrare:atdd-plan` writes 3 to 5 acceptance tests. Offer `/flagrare:ticket-creator`, which leaves the tickets as files in the repo.
 
-Conditions that no slice owns (a rule that holds everywhere, a bug the walk found in today's code) are tickets of their own. List them with the slices.
+**One document, one milestone or epic.** Everything this skill produces is tracked under a single parent: a milestone in GitHub, an epic in Jira, a project in Linear, whichever the tracker uses to group work. It is named after the document, its description carries the Problem section and a link to the saved file, and every ticket from the document sits under it, a single slice included. That parent is how anyone later answers "how far along is this design?" without reading every ticket.
+
+Conditions that no slice owns (a rule that holds everywhere, a bug the walk found in today's code) are tickets of their own. List them with the slices. They go under the same parent when they are part of the work, and stay outside it when they are bugs in today's code that would need fixing anyway.
 
 Build the brief in `/flagrare:intake`'s shape, so `/flagrare:atdd-plan` reads it the way it reads a ticket brief:
 
@@ -167,7 +169,7 @@ Never create a ticket, a milestone or a plan before this answer. Mark the docume
 
 **Then, the next step.** Only after the approval, ask:
 
-- **Create the tickets with `/flagrare:ticket-creator`** (Recommended whenever a tracker exists, and for several slices without one): pass the path of the saved document, the slices in order, each with its acceptance-test candidates and "must also hold" lines, and the standalone tickets the walk found.
+- **Create the tickets with `/flagrare:ticket-creator`** (Recommended whenever a tracker exists, and for several slices without one): pass the path of the saved document, the slices in order, each with its acceptance-test candidates and "must also hold" lines, and the standalone tickets the walk found. Tell it to create one milestone or epic for the document and put every ticket under it.
 - **Proceed to `/flagrare:atdd-plan`** (Recommended only for one slice with no tracker): pass the full brief as the skill's args.
 - **Stop here**: the document is saved; the brief or the slice list is printed for later.
 
@@ -189,6 +191,7 @@ One page for a take-home, longer only when the budget allows. Headings in this o
 - **Ending on the draft.** The draft is the middle of the skill, not its result.
 - **Asking about tickets before the document is approved.** The user reads and judges the document first. One question that offers tickets straight after the save skips their review.
 - **Planning before ticketing.** Where a tracker exists, every slice gets tickets before any plan, a single slice included. Going straight to the plan leaves the work untracked.
+- **Tickets with no parent.** Everything from one document sits under one milestone or epic that links the document. Loose tickets lose the thread back to the design.
 - **One ticket per slice.** A slice is a part that ships alone, and it is usually several tickets.
 
 ## What it inherits, and from whom
@@ -213,7 +216,7 @@ The research behind it is in [`docs/research/2026-11-30-lightweight-design-befor
   [second-walk subagent]            (Step 4)
      |
      v  the saved document plus the slices (a tracker exists, or several slices)
-/flagrare:ticket-creator          <- tickets for every slice, the first included
+/flagrare:ticket-creator          <- one milestone or epic, tickets for every slice under it
      |
      v
 /flagrare:work-prep, once per ticket
