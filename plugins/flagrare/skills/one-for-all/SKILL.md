@@ -26,7 +26,7 @@ This skill is that design step, sized for one person. It produces one short docu
 
 The document is a large artifact, and emitting it reads as "turn complete". Before any other tool call, call `/goal` with:
 
-> The three inputs are settled; the shaping document has been drafted with every section filled; the costly-to-reverse decisions have been put to the user in at most two `AskUserQuestion` rounds and answered (or there were none); the independent second walk has run and its new conditions were triaged; every condition is an acceptance-test candidate, a "must also hold" line, a decision or a no-go; the document is saved in the repo; and one of these happened: `/flagrare:atdd-plan` was invoked with the brief, `/flagrare:ticket-creator` was invoked with the document and the slices, or the user chose "Stop here". Stop after 15 turns if not met.
+> The three inputs are settled; the shaping document has been drafted with every section filled; the costly-to-reverse decisions have been put to the user in at most two `AskUserQuestion` rounds and answered (or there were none); the independent second walk has run and its new conditions were triaged; every condition is an acceptance-test candidate, a "must also hold" line, a decision or a no-go; the document is saved in the repo; the user was given its link and approved it, or asked for changes that were made; and one of these happened: `/flagrare:atdd-plan` was invoked with the brief, `/flagrare:ticket-creator` was invoked with the document and the slices, or the user chose "Stop here". Stop after 15 turns if not met.
 
 Then create a Todo list with one item per step below. If `/goal` is unavailable, proceed without it and treat every "do not end your turn" note below as mandatory.
 
@@ -153,11 +153,25 @@ No-gos: <each with its reason>. Assumptions: <unchecked assumptions>.
 
 In an empty repo, add one line under Constraints: "Empty repo: the first acceptance test is a walking skeleton."
 
-Then close with an `AskUserQuestion` call, not a prose question:
+### The user approves the document first
+
+The document is the user's to judge, and tickets or a plan built on a document they haven't read repeat its mistakes many times over. So the close is two questions, in this order, each an `AskUserQuestion` call, not a prose question.
+
+**First, the document.** Give the link to the saved file and three or four lines on what it decided, then ask:
+
+- **Approve the document**: go on to the second question.
+- **Change it**: collect the changes, edit the file, and ask again.
+- **Stop here**: the document is saved as a draft.
+
+Never create a ticket, a milestone or a plan before this answer. Mark the document's status line as a draft until it is approved.
+
+**Then, the next step.** Only after the approval, ask:
 
 - **Create the tickets with `/flagrare:ticket-creator`** (Recommended whenever a tracker exists, and for several slices without one): pass the path of the saved document, the slices in order, each with its acceptance-test candidates and "must also hold" lines, and the standalone tickets the walk found.
 - **Proceed to `/flagrare:atdd-plan`** (Recommended only for one slice with no tracker): pass the full brief as the skill's args.
 - **Stop here**: the document is saved; the brief or the slice list is printed for later.
+
+`/flagrare:ticket-creator` still shows its drafts and asks before it pushes anything, so the user approves three things in turn: the document, creating tickets, and the tickets themselves.
 
 ## The document
 
@@ -173,6 +187,7 @@ One page for a take-home, longer only when the budget allows. Headings in this o
 - **Handing the second walk your list.** It must find its own conditions, or it only agrees with you.
 - **More than 5 acceptance-test candidates.** Triage is the point; the rest become "must also hold", decisions or no-gos.
 - **Ending on the draft.** The draft is the middle of the skill, not its result.
+- **Asking about tickets before the document is approved.** The user reads and judges the document first. One question that offers tickets straight after the save skips their review.
 - **Planning before ticketing.** Where a tracker exists, every slice gets tickets before any plan, a single slice included. Going straight to the plan leaves the work untracked.
 - **One ticket per slice.** A slice is a part that ships alone, and it is usually several tickets.
 
