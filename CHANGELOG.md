@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.108.1: 2026-12-08
+
+Every slice gets tickets, the first one too.
+
+### Fixed Skills
+
+- **`/flagrare:one-for-all`, tickets before the plan**: the first hand-off sent several slices to `/flagrare:ticket-creator` and a single slice straight to the plan. That still left a single slice untracked, and it read as one ticket per slice. Field-tested the hard way: the user answered that even the first slice needs tickets to be tracked properly. Step 6 now asks whether the repo has a tracker. Where it does, the work goes to `/flagrare:ticket-creator` for one slice as much as for five, and each slice is broken into its own tickets. Only one slice in a repo with no tracker, such as a take-home, still goes straight to `/flagrare:atdd-plan`.
+
 ## 1.108.0: 2026-12-08
 
 A design that turns out to be five pieces gets five tickets, not one plan.
