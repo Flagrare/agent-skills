@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.108.3: 2026-12-08
+
+One design, one milestone.
+
+### Fixed Skills
+
+- **`/flagrare:one-for-all`, one parent for everything a document produces**: the hand-off passed slices and tickets and said nothing about what groups them. A run ended with a milestone only because the repo happened to use milestones. Step 6 now requires it: every ticket from a document sits under a single milestone or epic, named after the document, with the Problem section and a link to the saved file in its description. A single slice gets one too. Bugs the walk found in today's code stay outside it when they would need fixing anyway.
+
 ## 1.108.2: 2026-12-08
 
 The document gets a yes before anything is built on it.
