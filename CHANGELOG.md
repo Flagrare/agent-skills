@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.108.2: 2026-12-08
+
+The document gets a yes before anything is built on it.
+
+### Fixed Skills
+
+- **`/flagrare:one-for-all`, approval of the document before the hand-off**: the skill saved the document and went straight to "create the tickets, plan it, or stop". Field-tested the hard way: a design went from saved file to drafted tickets in one step, and the user pointed out that they read the document and judge it first, and only then should be asked about tickets. Step 6 now closes with two questions in order. The first gives the link to the saved document and asks to approve it, change it or stop. The second, asked only after the approval, offers ticket creation or the plan. The document carries a draft status until it is approved.
+
 ## 1.108.1: 2026-12-08
 
 Every slice gets tickets, the first one too.
