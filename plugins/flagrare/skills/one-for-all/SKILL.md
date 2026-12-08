@@ -1,6 +1,6 @@
 ---
 name: one-for-all
-description: "The design step a team gets from a design doc and its review, for a developer working alone: a solo project, a freelance job, a take-home or interview exercise. It drafts one short document (budget, no-gos, domain terms, boundary, the main flow and what fails at each step), asks at most four costly-to-reverse questions, has a fresh agent walk the flow as the reviewer, then hands /flagrare:atdd-plan an intake-shaped brief, or hands /flagrare:ticket-creator the slices when the work is more than one piece. One For All: Agile Waterfall For One. Use when the user says 'one for all', 'all for one', 'design this first', 'before I start coding', 'take-home', 'interview exercise', 'freelance project', 'client project', 'I'm working on this alone', or starts non-trivial work with no ticket, design doc or reviewer. Not for work that already has a ticket (/flagrare:work-prep) or a multi-week design doc (/flagrare:tdd-writer)."
+description: "The design step a team gets from a design doc and its review, for a developer working alone: a solo project, a freelance job, a take-home or interview exercise. It drafts one short document (budget, no-gos, domain terms, boundary, the main flow and what fails at each step), asks at most four costly-to-reverse questions, has a fresh agent walk the flow as the reviewer, then hands /flagrare:atdd-plan an intake-shaped brief, and first hands /flagrare:ticket-creator the work wherever a tracker exists, so every slice has tickets before anyone plans it. One For All: Agile Waterfall For One. Use when the user says 'one for all', 'all for one', 'design this first', 'before I start coding', 'take-home', 'interview exercise', 'freelance project', 'client project', 'I'm working on this alone', or starts non-trivial work with no ticket, design doc or reviewer. Not for work that already has a ticket (/flagrare:work-prep) or a multi-week design doc (/flagrare:tdd-writer)."
 ---
 
 # One For All
@@ -11,7 +11,7 @@ description: "The design step a team gets from a design doc and its review, for 
 
 On a team, most of the technical discovery happens before anyone plans the code. A design doc settles the costly decisions, a review catches the scenario nobody predicted, and by the time `/flagrare:work-prep` runs, `/flagrare:intake` only has to gather what was decided. A developer working alone has none of that. `/flagrare:atdd-plan` then plans on top of decisions nobody made, and the missing scenario shows up in review, in the interviewer's notes or in production.
 
-This skill is that design step, sized for one person. It produces one short document and one brief, and it hands the brief to `/flagrare:atdd-plan`. When the work turns out to be several pieces that each ship alone, it hands them to `/flagrare:ticket-creator` first, so each piece has a ticket before anyone plans it.
+This skill is that design step, sized for one person. It produces one short document and one brief, and it hands the brief to `/flagrare:atdd-plan`. Where the repo has a tracker, it hands the work to `/flagrare:ticket-creator` first, so every slice has tickets before anyone plans it, a single slice included.
 
 **It is not a spec.** The acceptance tests are the spec: they run, so they can't drift from the code. Long specs are harder to review than the code they describe, and agents still ignore parts of them. The document keeps only what tests can't hold: the problem, the budget, the no-gos, the assumptions and the decisions. For a take-home, that is the part the reviewer reads. For a client, it is the agreement.
 
@@ -26,7 +26,7 @@ This skill is that design step, sized for one person. It produces one short docu
 
 The document is a large artifact, and emitting it reads as "turn complete". Before any other tool call, call `/goal` with:
 
-> The three inputs are settled; the shaping document has been drafted with every section filled; the costly-to-reverse decisions have been put to the user in at most two `AskUserQuestion` rounds and answered (or there were none); the independent second walk has run and its new conditions were triaged; every condition is an acceptance-test candidate, a "must also hold" line, a decision or a no-go; the document is saved in the repo; and one of these happened: `/flagrare:atdd-plan` was invoked with the brief, `/flagrare:ticket-creator` was invoked with the slices, or the user chose "Stop here". Stop after 15 turns if not met.
+> The three inputs are settled; the shaping document has been drafted with every section filled; the costly-to-reverse decisions have been put to the user in at most two `AskUserQuestion` rounds and answered (or there were none); the independent second walk has run and its new conditions were triaged; every condition is an acceptance-test candidate, a "must also hold" line, a decision or a no-go; the document is saved in the repo; and one of these happened: `/flagrare:atdd-plan` was invoked with the brief, `/flagrare:ticket-creator` was invoked with the document and the slices, or the user chose "Stop here". Stop after 15 turns if not met.
 
 Then create a Todo list with one item per step below. If `/goal` is unavailable, proceed without it and treat every "do not end your turn" note below as mandatory.
 
@@ -101,12 +101,17 @@ Every condition from the walk and the second walk lands in exactly one place:
 
 Save the document in the repo, so it outlives the conversation and `/flagrare:implementation-review` can find it: in the project's existing decisions or plans folder (`docs/decisions/`, `docs/adr/`, `docs/plans/`) if there is one, otherwise `docs/one-for-all/<YYYY-MM-DD>-<slug>.md`. For a take-home, also offer to paste the Decisions and Assumptions sections into the README.
 
-### One piece or several
+### Tickets first, wherever there is a tracker
 
-Before building the brief, count the slices. A slice is a part of the work that ships alone and is useful alone. The document usually says so itself: the Budget lists slices, the Main flow has steps that serve different users, or one step can't start until another has shipped.
+Design without tickets is work nobody can track: which slice is done, which is next, what the walk found on the side. So before building the brief, answer two questions.
 
-- **One slice**: build the brief below and offer `/flagrare:atdd-plan`.
-- **Several slices**: one plan can't hold them. `/flagrare:atdd-plan` writes 3 to 5 acceptance tests, so a plan for five slices tests none of them properly, and work with no ticket per slice has nowhere to track which one is done. Give each slice a line in the document's Budget section (what it delivers, what it needs first), sort the triaged conditions under the slice they belong to, and offer `/flagrare:ticket-creator`. Each ticket links the saved document, so the `/flagrare:work-prep` that picks the ticket up reads the decisions instead of making them again.
+**Does the repo have a tracker?** GitHub issues with a board, Linear, Jira, or a backlog folder the project already uses. A take-home or a fresh repo with none of these has no tracker.
+
+**How many slices are there?** A slice is a part of the work that ships alone and is useful alone. The document usually says so itself: the Budget lists slices, the Main flow has steps that serve different users, or one step can't start until another has shipped.
+
+- **A tracker exists**: offer `/flagrare:ticket-creator`, for one slice as much as for five. A slice is not a ticket: ticket-creator breaks each slice into its own tickets, the first slice included, following how the project already splits work. Give each slice a line in the document's Budget section (what it delivers, what it needs first) and sort the triaged conditions under the slice they belong to. Each ticket links the saved document, so the `/flagrare:work-prep` that picks the ticket up reads the decisions instead of making them again.
+- **No tracker, one slice**: build the brief below and offer `/flagrare:atdd-plan`.
+- **No tracker, several slices**: one plan can't hold them, since `/flagrare:atdd-plan` writes 3 to 5 acceptance tests. Offer `/flagrare:ticket-creator`, which leaves the tickets as files in the repo.
 
 Conditions that no slice owns (a rule that holds everywhere, a bug the walk found in today's code) are tickets of their own. List them with the slices.
 
@@ -150,8 +155,8 @@ In an empty repo, add one line under Constraints: "Empty repo: the first accepta
 
 Then close with an `AskUserQuestion` call, not a prose question:
 
-- **Proceed to `/flagrare:atdd-plan`** (Recommended for one slice): pass the full brief as the skill's args.
-- **Create the tickets with `/flagrare:ticket-creator`** (Recommended for several slices; leave it out for one): pass the path of the saved document, the slices in order, each with its acceptance-test candidates and "must also hold" lines, and the standalone tickets the walk found. The tracker comes from the repo (GitHub issues, Linear, Jira); with no tracker, ticket-creator leaves the tickets as files in the repo.
+- **Create the tickets with `/flagrare:ticket-creator`** (Recommended whenever a tracker exists, and for several slices without one): pass the path of the saved document, the slices in order, each with its acceptance-test candidates and "must also hold" lines, and the standalone tickets the walk found.
+- **Proceed to `/flagrare:atdd-plan`** (Recommended only for one slice with no tracker): pass the full brief as the skill's args.
 - **Stop here**: the document is saved; the brief or the slice list is printed for later.
 
 ## The document
@@ -168,7 +173,8 @@ One page for a take-home, longer only when the budget allows. Headings in this o
 - **Handing the second walk your list.** It must find its own conditions, or it only agrees with you.
 - **More than 5 acceptance-test candidates.** Triage is the point; the rest become "must also hold", decisions or no-gos.
 - **Ending on the draft.** The draft is the middle of the skill, not its result.
-- **One plan for several slices.** When the document splits into parts that ship alone, each part gets a ticket and its own plan. Offering only the plan leaves the other slices untracked.
+- **Planning before ticketing.** Where a tracker exists, every slice gets tickets before any plan, a single slice included. Going straight to the plan leaves the work untracked.
+- **One ticket per slice.** A slice is a part that ships alone, and it is usually several tickets.
 
 ## What it inherits, and from whom
 
@@ -191,16 +197,16 @@ The research behind it is in [`docs/research/2026-11-30-lightweight-design-befor
   /flagrare:codebase-explore        (Step 1, when there is code)
   [second-walk subagent]            (Step 4)
      |
-     v  one slice: brief in intake's shape
+     v  the saved document plus the slices (a tracker exists, or several slices)
+/flagrare:ticket-creator          <- tickets for every slice, the first included
+     |
+     v
+/flagrare:work-prep, once per ticket
+
+     one slice and no tracker instead:
+     v  brief in intake's shape
 /flagrare:atdd-plan               <- plan mode, 3-5 acceptance tests
      |
      v
 [implementation] -> /flagrare:wrap-up -> /flagrare:open-pr
-
-     several slices instead:
-     v  the saved document plus the slices
-/flagrare:ticket-creator          <- one ticket per slice
-     |
-     v
-/flagrare:work-prep, once per ticket
 ```
