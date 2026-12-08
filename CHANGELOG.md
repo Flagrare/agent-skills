@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.108.0: 2026-12-08
+
+A design that turns out to be five pieces gets five tickets, not one plan.
+
+### Improved Skills
+
+- **`/flagrare:one-for-all`, the hand-off for work with several slices**: the skill ended with two choices, plan it or stop. That fits one piece of work. Field-tested the hard way: a design for a product feature came out as five slices that each ship alone, and the skill had nowhere to send them, so the user had to ask why tickets were not the next step. Step 6 now counts the slices before it builds the brief. One slice goes to `/flagrare:atdd-plan` as before. Several slices go to `/flagrare:ticket-creator`, each with its own acceptance-test candidates and "must also hold" lines, and each ticket links the saved document so the later `/flagrare:work-prep` reads the decisions instead of making them again. Conditions no slice owns, such as a bug the walk found in today's code, become tickets of their own. The cap of five acceptance-test candidates now applies per slice.
+
 ## 1.107.1: 2026-12-07
 
 A ticket that moves forward lands on the board, not in the backlog.
