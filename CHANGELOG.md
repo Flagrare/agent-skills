@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.109.0: 2026-12-09
+
+A review that never runs the tests only reads them.
+
+### Improved Skills
+
+- **`/flagrare:pr-reviewer`, the checks wrap-up already runs**: the reviewer read diffs and stopped there. Field-tested the hard way: a stack of five pull requests came back "nothing worth commenting on, approve all five" after a read-only pass. That pass skipped the ticket and design check, dropped about a dozen findings as "small ideas" without the evidence Step 5 asks for, and never ran or broke a single test. The user answered "Really? This is a first", then asked which steps had been skipped. The skill now does what `/flagrare:wrap-up` and `/flagrare:implementation-review` do for your own code. It checks out the PR head in a throwaway worktree and runs its tests, lint and types, alongside CI. Two new subagents join the five: an independent walk that sees only the problem and lists the conditions the flow must handle, and a falsify pass that breaks the code each test covers and confirms the test fails. The security subagent now traces every id the caller sends to its ownership check. The correctness subagent traces every write to the other readers of that data. A new step runs the repo's own review skills and written rules. The design check looks for the design even when the PR links none. The chat summary reports each of these, and a review only reads as clean once the tests ran, the falsify pass broke the code, the walk was compared and the ticket and design were checked.
+
 ## 1.108.3: 2026-12-08
 
 One design, one milestone.
