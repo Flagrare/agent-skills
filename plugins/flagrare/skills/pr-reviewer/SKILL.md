@@ -1,6 +1,6 @@
 ---
 name: pr-reviewer
-description: "Review pull requests with full context. Fetches linked Jira tickets, Figma designs, and Notion docs via MCP, spawns parallel subagents for systematic code review (correctness, security, tests, SOLID, clean code), then drafts friendly, humanized GitHub-ready comments. Use when reviewing PRs, examining code changes, or when the user asks for a code review."
+description: "Review pull requests with full context. Fetches linked Jira tickets, Figma designs, and Notion docs via MCP, runs the PR's tests, lint and types on its head, spawns parallel subagents for systematic code review (correctness, security, tests, SOLID, clean code, an independent walk of the flow, and falsifying the tests by breaking the code they cover), runs the repo's own review skills and rules, then drafts friendly, humanized GitHub-ready comments. Use when reviewing PRs, examining code changes, or when the user asks for a code review."
 ---
 
 # PR Reviewer
@@ -33,9 +33,27 @@ Parse the PR from user input:
 
 Fetch the PR details:
 ```bash
-gh pr view <number> --json title,body,files,commits,labels,baseRefName,headRefName
+gh pr view <number> --json title,body,files,commits,labels,baseRefName,headRefName,statusCheckRollup
 gh pr diff <number>
 ```
+
+Check out the PR head in a throwaway worktree, never the user's working tree. Steps 1.5 and 3 (the falsify subagent) run there:
+
+```bash
+git fetch origin pull/<number>/head:pr-<number>
+git worktree add "$TMPDIR/review-<number>" pr-<number>
+```
+
+For a stack of PRs, one worktree at the top of the stack covers every PR in it. Remove the worktree when the review is done (`git worktree remove --force`).
+
+### Step 1.5: Run the PR's checks
+
+A review that only reads the diff trusts that the tests pass and that they test something. Run them. In the worktree, detect the project's test, lint and typecheck commands the way `/flagrare:wrap-up` Step 1 does (package scripts, Gradle tasks, `pyproject.toml`, `Makefile`), and run:
+
+- the tests for the areas the diff touches (the changed test files plus the suites next to the changed source files), not the whole repo unless it is quick;
+- lint and typecheck on the changed files, or the whole project when the tool can't scope.
+
+Read CI too (`statusCheckRollup`): a check that is red or still running is part of the review. Report each one as pass, fail (with the error), or skipped with the reason ("needs a database this machine doesn't have"). A skipped check is never reported as a pass.
 
 ### Step 2: Extract and Fetch Linked Resources via MCP
 
@@ -70,9 +88,9 @@ Note it in the review: "Could not fetch Jira ticket CORE-3211 (Atlassian MCP una
 
 ### Step 3: Systematic Code Review (parallel subagents)
 
-Spawn **five review subagents in parallel** using `model: "sonnet"`. Each receives the full PR diff and returns findings.
+Spawn **seven review subagents in parallel** using `model: "sonnet"`. Subagents 1 to 5 and 7 receive the full PR diff and return findings. Subagent 6, the independent walk, never sees the diff.
 
-Do not run these checks sequentially. Spawn all five simultaneously, collect results, then synthesise.
+Do not run these checks sequentially. Spawn all seven simultaneously, collect results, then synthesise.
 
 **Rules every brief below inherits.** Paste these into each subagent's prompt ahead of its brief. The coverage, scope and evidence rules here, and the evidenced-drop rule in Step 5, are adapted from the review prompts in alibaba/open-code-review; the teardown is at [`docs/research/2026-09-14-open-code-review-teardown.md`](../../../../docs/research/2026-09-14-open-code-review-teardown.md).
 
@@ -95,6 +113,8 @@ For every changed function/method:
 - Are there race conditions or ordering assumptions?
 - Does the change break any existing callers?
 
+**Every write, every run.** List each write the diff makes (a database row, a cache key, a file, a queue message, a stored form value, an event it publishes). For each one, search the repo for who else reads or writes that data, and say what the write assumes about data that already exists (rows written before this change, a field that used to be optional, a record in a state the new code never produces). Put the count in the coverage line ("N writes traced"). A reader that breaks on the new shape, or old data the write mishandles, is a finding.
+
 ---
 
 #### Subagent 2: Security
@@ -109,6 +129,8 @@ Scan for OWASP Top 10 patterns:
 - Insecure deserialization
 - Overly permissive CORS or CSP
 - Dependencies with known vulnerabilities (if lockfile changed)
+
+**Every id the caller sends, every run.** Before the general pass, list every id the diff takes from the caller: route and query parameters, body fields, ids nested inside a record the caller sends (a parent, an owner, a tenant, a folder), headers, and webhook or queue payloads. Trace each one to the read or write it feeds, and cite the check that the caller may touch the record it names. Put the count in the coverage line ("N caller ids traced"). An id the caller chooses that reaches a read or write with no ownership check is a finding with a concrete exploit: send another account's id. Nested ids are where this hides. For a frontend PR, the check lives in the API it calls, so say which endpoint enforces it, or that the frontend is trusting an id the user can edit in the URL.
 
 Only flag issues with concrete exploit paths, not theoretical risks.
 
@@ -157,6 +179,43 @@ Also check: does the change follow the repository's existing architectural patte
 
 ---
 
+#### Subagent 6: Independent walk
+
+**Inputs:** the problem only (the ticket's what and why, or the PR description's product paragraph rewritten as the problem) and the repository path. **Not** the diff, the test names, the other subagents' findings or any suspicion of yours: a reviewer handed your list confirms it, and this check exists to find what the author never imagined.
+
+Brief:
+
+> Here is a problem and a repository. Walk the flow that solves it in 3 to 9 steps, each one action by a user or the system. For each step, list every condition the system can detect and must handle (empty, loading, failed, another account's record, a record in an old state, a double submit). For each step that writes data, search the code for who else reads or writes it, and say what the step assumes about data that already exists. Report the steps and the conditions. Finding nothing beyond the obvious is a valid result.
+
+When it returns, the main agent (not the subagent) compares its conditions with the PR's code and tests. A condition the PR neither handles nor tests is a finding, with the step and condition as its evidence.
+
+---
+
+#### Subagent 7: Falsify the tests
+
+**Inputs:** the worktree from Step 1, the PR diff, the test files it adds or changes, and the command that runs one test.
+
+A test that passes against code that isn't there protects nothing. Common causes: a mock that returns what the test expects, a synchronous "was not called" check right after an async action, an assertion built from the same list the code uses.
+
+1. Pick the tests to falsify: the tests on each behavior the ticket or PR description promises, then the other new tests on the riskiest behavior, at most 8 per PR (for a stack, at most 8 per PR in it). Say which were skipped.
+2. For each one, break the production lines it claims to cover (return early, drop the condition, return the old value, swap the branch), run that one test, and confirm it **fails**. Restore with `git checkout -- <file>`, run it again, and confirm it passes.
+3. Also break the main behaviors the PR promises that no test seems to name. A behavior whose breakage fails nothing has no test, whatever the test names say.
+4. Leave the worktree clean (`git status --short` empty) when done.
+
+Return a table: test or behavior, the lines broken, failed (name one failing test) or SURVIVED. A survivor is a finding: name the test or behavior, the lines broken, and why nothing caught it. If the tests can't run here (no runner, a service the suite needs is down), report the check as skipped with the reason, never as clean.
+
+---
+
+### Step 3.5: Run the repo's own review skills and rules
+
+The generic subagents don't know what this repo's reviewers enforce. Every run, the main agent looks for the repo's own rules and runs the ones that apply to the diff, the same way `/flagrare:wrap-up` Step 2.5 does:
+
+1. **Skills that live in the repo**: `.claude/skills/*/SKILL.md` and similar agent folders at the repo root. Read each description and run every one whose trigger matches the diff.
+2. **The user's review skills for this repo**: skills in the session's skill list, or in `~/.claude/skills/`, whose name or description names this repo (`<repo>-review` and similar). Run them on the diff. A review skill for a sibling repo doesn't apply; name it and say why you skipped it.
+3. **Written rules**: `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, development guidelines and review checklists in the repo. Check the diff against their red flags.
+
+Their findings go through Step 5 like any other. When the repo has none of these, say "none found" in the report rather than skipping the step silently.
+
 ### Step 4: Contextual Review (from MCP-fetched resources)
 
 Layer additional review based on the fetched context:
@@ -166,7 +225,7 @@ Layer additional review based on the fetched context:
 - Are all acceptance criteria met?
 - Is there scope creep (changes beyond ticket scope)?
 
-**Design alignment (if Figma fetched):**
+**Design alignment:** for any PR that changes what a user sees, find the design even when the PR links none: the ticket, its parent epic, the linked docs, and the team's chat channels. Compare it with the PR's screenshots, or with the running page when the PR has none. When no design exists, say so in the summary; never skip this silently.
 - Does the implementation match the design?
 - Are spacing, colors, states, and interactions correct?
 - Are all design states handled (empty, loading, error, success)?
@@ -400,8 +459,11 @@ GitHub comment: I don't see a test for the cancelled path. The sibling suites sk
 - Figma: <file/frame> (or "not linked")
 - Notion: <page> (or "not linked")
 
+### Checks run
+- Tests: pass / fail (<error>) / skipped (<reason>). Lint: same. Types: same. CI: green / red (<check>) / running.
+
 ### Coverage
-- N files in the diff. Per subagent: correctness N/N, security N/N, tests N/N, SOLID N/N, clean code N/N. Skipped: <file> (<which subagent>, <reason>). Omit the skipped clause if none.
+- N files in the diff. Per subagent: correctness N/N (N writes traced), security N/N (N caller ids traced), tests N/N, SOLID N/N, clean code N/N. Independent walk: N conditions compared, N unhandled. Falsify: N/N tests and behaviors broken, N survived. Repo rules: <skills and files run>, or "none found". Skipped: <item> (<which check>, <reason>). Omit the skipped clause if none.
 
 ### Overall Assessment
 [One paragraph: what the PR does, whether it aligns with the ticket/design, and the verdict: approve / approve with feedback / needs work]
@@ -414,13 +476,18 @@ GitHub comment: I don't see a test for the cancelled path. The sibling suites sk
 [Each: the finding, and the specific fact that disproved it. Omit the section if none.]
 
 ### Checklist
+- [ ] Tests, lint and types run on the PR head (or skipped with a reason)
 - [ ] Logic correct and edge cases handled
-- [ ] No security issues
+- [ ] Every write traced to its other readers
+- [ ] No security issues; every caller id traced to its ownership check
 - [ ] Tests cover new/changed behavior
+- [ ] Tests falsified: each one fails when its code is broken
+- [ ] Independent walk compared; no unhandled condition
+- [ ] Repo's own review skills and rules run
 - [ ] Code follows project conventions
 - [ ] PR description explains what and why
 - [ ] Ticket acceptance criteria met
-- [ ] Design alignment verified (if applicable)
+- [ ] Design found and compared (or "no design exists")
 ```
 
 The "what the PR does" clause in the Overall Assessment is orientation **for the user**. It does not go on GitHub.
@@ -497,6 +564,8 @@ gh api --method POST /repos/{owner}/{repo}/pulls/{n}/reviews --input review.json
 - Don't trust a subagent finding you haven't confirmed in the code yourself (Step 5).
 - Don't drop a finding without naming the fact that disproved it. "Could not confirm" softens a finding; it does not kill one.
 - Don't present a review as clean when a subagent skipped files without saying why.
+- Don't call a review clean until the tests ran, the falsify subagent broke the code, the independent walk was compared, and the ticket and design check (Step 4) ran. A read-only pass is half a review. Field-tested the hard way: a stack of five PRs came back "nothing worth commenting on, approve all five" after a pass that only read the diffs. It skipped the ticket and design check, dropped about a dozen findings as "small ideas" without the evidence Step 5 asks for, and never ran or broke a single test. The user replied "Really? This is a first", then asked which steps had been skipped.
+- Don't review in the user's working tree. Checks and falsifying run in a throwaway worktree of the PR head.
 - Don't shorten a comment by dropping its subject. Cut sentences, not grammar.
 - Don't open the review body by describing the PR to the person who wrote it.
 - Don't set conditions or grade the work ("the one I'd want sorted before merge", "looks solid to me"). Share what you noticed and ask.
@@ -512,9 +581,13 @@ gh api --method POST /repos/{owner}/{repo}/pulls/{n}/reviews --input review.json
      |
      v
 /flagrare:pr-reviewer
-     |--- Step 1-2: fetch PR + linked resources (Jira, Figma, Notion)
-     |--- Step 3: 5 parallel subagents (correctness, security, tests, SOLID, clean code)
-     |--- Step 4: contextual review (ticket/design/doc alignment)
+     |--- Step 1: fetch PR, check out its head in a throwaway worktree
+     |--- Step 1.5: run tests, lint, types on the head; read CI
+     |--- Step 2: fetch linked resources (Jira, Figma, Notion)
+     |--- Step 3: 7 parallel subagents (correctness + writes, security + caller ids,
+     |            tests, SOLID, clean code, independent walk, falsify the tests)
+     |--- Step 3.5: the repo's own review skills and rules
+     |--- Step 4: contextual review (ticket/design/doc alignment, design found even when unlinked)
      |--- Step 5: verify every finding in the code; drop what doesn't survive
      |--- Step 6: humanize survivors into GitHub comment drafts
      |--- Step 7: present to the user (full) vs GitHub body (one paragraph)
