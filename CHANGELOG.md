@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.110.2: 2026-12-10
+
+The test is whether you can answer the question.
+
+### Fixed Skills
+
+- **`/flagrare:contextualize`, rewritten around the reply that finally worked**: three versions of this skill each read "contextualize me" a different wrong way. The first explained the problem in more depth. The second gave where it came from, in new jargon. The third gave a status report of what the agent was doing. The user's real complaint was simpler. The agent had asked "Should I trace that in 4279's code now?" about two pull requests the user had never heard of. As the user put it, it might as well have asked whether to switch part 8877-FHK from one rocket to another. The skill now opens with one test: could the reader answer your question, or act on your message, using only what they have seen? "Contextualize me" means "what are you talking about?", and the answer is a rewrite of the last message, sent at once. The rewrite says what kind of thing this is, whether anyone asked, who is doing what, each thing by its owner and what it does (linked, with no bare numbers), what happens in a sentence or two, why it's in front of the reader, what is still a guess, and what each answer to the question leads to. The example is now the rewrite the user approved, next to the three that failed. The evals use cases the example doesn't cover, because the old ones passed by copying it.
+
 ## 1.110.1: 2026-12-10
 
 "Contextualize me" is about you, not the topic.
