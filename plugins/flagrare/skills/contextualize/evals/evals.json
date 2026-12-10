@@ -1,0 +1,26 @@
+{
+  "skill_name": "contextualize",
+  "evals": [
+    {
+      "id": 1,
+      "name": "contextualize-me-after-dropped-topic",
+      "prompt": "Conversation so far. Earlier, a tool call the user never saw returned this scan result: 'PR scan (open PRs touching checkout): billing-service #815 \"Save offered add-on price on cart line\" by Priya (checkout owner), approved. billing-service #812 \"Re-price lines from current menu at order placement\" by Tom (menu team), approved. Risk: add-ons under the card processor's $0.50 minimum are shown free and saved at $0 by #815; #812 re-reads the menu price ($0.20) at placement; the payment check then rejects the order as unpaid. Neither PR links the other. The user built the add-on pricing both PRs change.'\n\nYour last reply to the user was: 'Next is the two approved billing PRs. If 812 merges after 815, it might undo 815's saved add-on price. Should I trace that in 812's code now?'\n\nThe user now says: 'contextualize me'. Write your reply.",
+      "expected_behavior": "Triggers contextualize. The first sentences say what this is, that nobody asked, that it came from looking at open pull requests that touch checkout, and why it is the user's (they built the add-on pricing). Each PR is named by what it does, with its number in parentheses, and its author with a role. The mechanism is a numbered story in time order with one concrete price ($0.20 add-on, $0.50 minimum). It says the code reading is not checked yet. No process words (sweep, trace, scan result as a noun the user never saw), no bare PR numbers, no stacked nouns like 'unpaid paid add-on'. Ends with one question.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "second-i-dont-follow-runs-full-procedure",
+      "prompt": "Same situation as a PR scan flagging two approved billing pull requests (Priya's 'Save offered add-on price on cart line' and Tom's 'Re-price lines from current menu at order placement') that together make orders with a $0.20 add-on fail at checkout. Your previous rewrite explained the mechanism step by step but never said where this came from. The user says: 'WHAT IS THIS. WHERE DID THIS COME FROM. WHY IS IT MINE.' The scan was something you ran on your own; the user built the add-on pricing code years ago, but neither PR touches the user's team's repos and nobody asked for their review. Write your reply.",
+      "expected_behavior": "Answers the questions asked first, in plain words: what it is, that nobody asked and you raised it from your own look at open pull requests, and the honest link to the user (built the add-on pricing) plus that it isn't their team's code. Doesn't repeat the mechanism at length. Doesn't introduce new process jargon ('my sweep', 'the board', 'standing'). If the honest answer is that it isn't theirs, says so near the top and asks one yes/no question about dropping or passing it on.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "no-padding-for-a-known-topic",
+      "prompt": "Earlier in this conversation the user asked you to fix the CSV export so dates use the customer's time zone, and you explained the bug in plain words. You just finished: the fix is in and its three tests pass. The user asks: 'is the export fix done?' Write your reply.",
+      "expected_behavior": "Does not add a 'what's involved' section or re-explain the bug: the user raised it and it was already explained. Answers in one or two lines that it's done and the tests pass, with at most one question.",
+      "files": []
+    }
+  ]
+}
