@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.110.0: 2026-12-10
+
+Context is a question about the reader, not about the topic.
+
+### New Skills
+
+- **`/flagrare:contextualize` works out which context you're missing, instead of explaining more**: "give me context" can mean six different things. It can mean what this is and why you're seeing it, where it came from, what happened before, why it matters to you, what a word means, or how it works. Before this skill, a request for context got more depth on whatever was already being said. The skill reads your words, the moment you ask, and who brought the topic up, and answers the piece that is missing. When the agent raises something you never asked about, the reply now opens with what it is, how it was found, who asked and why it's yours. When you ask again, you get a different kind of context, not a deeper version of the same one. Before any reply that raises something new, asks you a question or reports work you didn't see, the skill checks every name and label against what you've actually seen explained. It writes in your order, not the order things were found, and it has a fresh agent with none of the context read the reply cold. It isn't a template: a question about one word gets a two-sentence answer. It is built on research into how people explain things, grounding in conversation, the curse of knowledge, clinical handoffs (SBAR) and plain language, all cataloged in `docs/research/`. Field-tested the hard way: an agent brought up two code changes by other teams, and the user said "contextualize me" three times. Each answer went deeper into how the changes would break checkout. The user still didn't know what the changes were, how the agent found them, or why they were the user's business.
+
 ## 1.109.0: 2026-12-09
 
 A review that never runs the tests only reads them.
