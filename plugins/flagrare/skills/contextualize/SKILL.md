@@ -1,6 +1,6 @@
 ---
 name: contextualize
-description: "Write so that someone who didn't watch the work understands it on the first read. When the user asks for context, work out which kind they're missing: what this is and why it's in front of them, where it came from, what happened before, why it matters to them, what a word means, or how it works. A request for context is rarely a request for more depth. Before replies that raise something new, ask a question, or report work the user didn't see, it checks every name and label against what the user has actually seen, writes in the reader's order instead of the order things were found, and has a fresh agent read it cold. Use when the user says 'contextualize me', 'contextualize', 'more context', 'I don't follow', 'I have no idea what you're talking about', 'what is this', 'where did this come from', 'why are you telling me this', 'you're being cryptic', 'convoluted', 'explain properly'. Also run it on your own before you switch topic after a finished task, before any question to the user, and before you report work the user didn't watch (subagents, scans, scheduled runs, other sessions, long tool chains)."
+description: "Write so that someone who didn't watch the work understands it on the first read. In the middle of a conversation, 'contextualize me' means 'I don't understand you': it answers at once with what Claude is doing, what its last message meant and where things stand, instead of re-explaining the topic. When the user asks for context, work out which kind they're missing: what this is and why it's in front of them, where it came from, what happened before, why it matters to them, what a word means, or how it works. A request for context is rarely a request for more depth. Before replies that raise something new, ask a question, or report work the user didn't see, it checks every name and label against what the user has actually seen, writes in the reader's order instead of the order things were found, and has a fresh agent read it cold. Use when the user says 'contextualize me', 'contextualize', 'more context', 'I don't follow', 'I have no idea what you're talking about', 'what is this', 'where did this come from', 'why are you telling me this', 'you're being cryptic', 'convoluted', 'explain properly'. Also run it on your own before you switch topic after a finished task, before any question to the user, and before you report work the user didn't watch (subagents, scans, scheduled runs, other sessions, long tool chains)."
 ---
 
 # Contextualize
@@ -10,6 +10,24 @@ description: "Write so that someone who didn't watch the work understands it on 
 When you've been working on something, you can't easily imagine not knowing it. That's the curse of knowledge, and it's a measured bias, not a lapse of effort. In one study, people who tapped a song's rhythm predicted that listeners would name half the songs. The listeners named 3 out of 120. Writing makes it worse. In a conversation, the listener stops you at the first unknown word. In a written reply, they can't, so they hit the gap and stop reading.
 
 So "give me context" isn't one request. This skill is about working out which piece is missing, then writing it the way a person would explain it to a coworker who just walked in. It isn't a template. The right reply might be one sentence or a short story, depending on what the reader lacks.
+
+---
+
+## "Contextualize me" means "I don't understand you"
+
+When the user says it in the middle of a conversation, the problem is you, right now. They mean "I don't understand what you just said, or what you are doing." They don't mean "go back to the topic you were working on and explain it better."
+
+So the answer is about the conversation itself, and it comes at once:
+
+- **What you are doing right now**, in plain words, and why.
+- **What your last message meant.** Say again each thing it referred to: which thing "it", "the item" or "the rewrite" was.
+- **Where you both are**: what's done, what's in progress, and what comes next.
+
+Answer it inline, in that reply. Don't start a process first (a subagent, a scan, a cold read), because the user is waiting and lost. Don't switch to an older topic either. If the topic itself also needs explaining, do it after they know what's going on, and only if they want it.
+
+**Watch for words that sound like an action on someone else's thing.** "I've rewritten the PR item" was meant as "I rewrote my summary of that pull request for you." The user read it as "I edited someone else's pull request." Name the object exactly: "my explanation of the two pull requests", not "the item".
+
+Field-tested the hard way: the user said "contextualize me" after a confusing message. The agent went back to the code changes it had been discussing and started a cold-read agent on a new explanation of them. The user still didn't know what the agent was doing, and its next message ("I've rewritten the checkout PR item...") read as if it had edited a colleague's pull request.
 
 ---
 
@@ -83,12 +101,12 @@ Give each name that fails one plain clause, with a link after it: "[the change t
 
 **The point.** Write one sentence: what happens, to whom, and why it reaches the user now. If you can't, read more before you write. If the point is a guess you haven't checked, the reply says so.
 
-**A cold read.** When the reply carries a decision, will be posted, or the user has already said they didn't follow, give a fresh agent only the reply text. Don't fork your own context, because an agent that knows what you know can't see the gaps. Ask it two things:
+**A cold read.** When the reply carries a decision or will be posted, give a fresh agent only the reply text. Don't fork your own context, because an agent that knows what you know can't see the gaps. Ask it two things:
 
 - What can't it follow?
 - What's the point, in two sentences?
 
-Fix what it lists. If its two sentences don't match your point, change the opening.
+Fix what it lists. If its two sentences don't match your point, change the opening. Skip the cold read when the user is waiting on you because they're lost: answer first.
 
 ---
 
@@ -155,6 +173,8 @@ If the honest answer to "why is this yours?" had been "it isn't", the reply shou
 ## Anti-patterns
 
 - **Going deeper when asked again.** Give a different kind of context instead.
+- **Re-explaining the topic when the user doesn't understand you.** "Contextualize me" in the middle of a conversation is about your last message and what you're doing now, not about the subject you were working on.
+- **Making the user wait.** A subagent or a scan before the answer leaves a lost user more lost. Answer first.
 - **Fixing only the gap the user named.** Re-check all six kinds. Otherwise the next rewrite fixes the mechanism and still has no origin, and the one after gives the origin in new jargon.
 - **Not answering the question they asked.** "Where did this come from?" gets the origin in the first sentence.
 - **Context only inside a question's options.** The buttons of a multiple-choice prompt aren't context. Put it in the reply, before the question.

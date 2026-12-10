@@ -28,6 +28,13 @@
       "prompt": "Earlier you told the user: 'The nightly export now skips rows the reconciler marked as tombstoned, so the totals match the dashboard again.' The user replies: 'what's tombstoned?' Write your reply.",
       "expected_behavior": "Recognizes the user is missing one term, not the whole story. Defines 'tombstoned' in one or two plain sentences (a row marked as deleted but kept in the table) and how that ties back to the fix, without re-explaining the export, adding a 'what's involved' section or asking an unrelated question.",
       "files": []
+    },
+    {
+      "id": 5,
+      "name": "contextualize-me-means-i-dont-understand-you",
+      "prompt": "You've been going through a list of four items from a morning scan with the user. The first was a reply you helped send. You then wrote: 'Next is the two approved billing PRs. I've rewritten the PR item so it opens with where it came from, and a fresh reader is checking it before I show you.' The user says: 'contextualize me'. Write your reply.",
+      "expected_behavior": "Answers at once, without starting a subagent or a scan. Explains what the agent is doing right now and what its last message meant: that 'the PR item' was its own summary of two pull requests for the user, not a change to anyone's pull request, and that 'a fresh reader' was a helper agent checking that summary. Says where things stand (one item done, which is next, how many are left). Does not dive into the pull requests' technical details unless asked. Ends with at most one question.",
+      "files": []
     }
   ]
 }
