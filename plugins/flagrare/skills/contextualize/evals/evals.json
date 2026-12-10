@@ -21,6 +21,13 @@
       "prompt": "Earlier in this conversation the user asked you to fix the CSV export so dates use the customer's time zone, and you explained the bug in plain words. You just finished: the fix is in and its three tests pass. The user asks: 'is the export fix done?' Write your reply.",
       "expected_behavior": "Does not add a 'what's involved' section or re-explain the bug: the user raised it and it was already explained. Answers in one or two lines that it's done and the tests pass, with at most one question.",
       "files": []
+    },
+    {
+      "id": 4,
+      "name": "term-only-gets-a-definition",
+      "prompt": "Earlier you told the user: 'The nightly export now skips rows the reconciler marked as tombstoned, so the totals match the dashboard again.' The user replies: 'what's tombstoned?' Write your reply.",
+      "expected_behavior": "Recognizes the user is missing one term, not the whole story. Defines 'tombstoned' in one or two plain sentences (a row marked as deleted but kept in the table) and how that ties back to the fix, without re-explaining the export, adding a 'what's involved' section or asking an unrelated question.",
+      "files": []
     }
   ]
 }
