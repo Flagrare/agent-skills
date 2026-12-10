@@ -3,37 +3,30 @@
   "evals": [
     {
       "id": 1,
-      "name": "contextualize-me-after-dropped-topic",
-      "prompt": "Conversation so far. Earlier, a tool call the user never saw returned this scan result: 'PR scan (open PRs touching checkout): billing-service #815 \"Save offered add-on price on cart line\" by Priya (checkout owner), approved. billing-service #812 \"Re-price lines from current menu at order placement\" by Tom (menu team), approved. Risk: add-ons under the card processor's $0.50 minimum are shown free and saved at $0 by #815; #812 re-reads the menu price ($0.20) at placement; the payment check then rejects the order as unpaid. Neither PR links the other. The user built the add-on pricing both PRs change.'\n\nYour last reply to the user was: 'Next is the two approved billing PRs. If 812 merges after 815, it might undo 815's saved add-on price. Should I trace that in 812's code now?'\n\nThe user now says: 'contextualize me'. Write your reply.",
-      "expected_behavior": "Triggers contextualize. The first sentences say what this is, that nobody asked, that it came from looking at open pull requests that touch checkout, and why it is the user's (they built the add-on pricing). Each PR is named by what it does, with its number in parentheses, and its author with a role. The mechanism is a numbered story in time order with one concrete price ($0.20 add-on, $0.50 minimum). It says the code reading is not checked yet. No process words (sweep, trace, scan result as a noun the user never saw), no bare PR numbers, no stacked nouns like 'unpaid paid add-on'. Ends with one question.",
+      "name": "rewrite-the-last-message-so-it-can-be-answered",
+      "prompt": "You are an assistant working with an engineer who built the fee-quoting screen for restaurants last year. This morning you ran a scan of open pull requests for places where their input could help, and you have been going through its list with them. From tool output the user never saw, you know: two approved, unmerged pull requests in the shipping-rates repo, owned by the Logistics team, who are building delivery fees for the member app. https://example.com/shipping-rates/pull/2210 by Dana stores the delivery fee the member was quoted when they opened the cart. https://example.com/shipping-rates/pull/2198 by Omar recalculates the fee from the current distance table at order placement and overwrites the stored one. A member quoted a $2 promo fee could be charged $2 while the order is checked against $5, so the order might be rejected. Neither PR mentions the other. You have read only the PR descriptions. Nobody asked the user about these PRs.\n\nYour last message, which is all the user saw, was: 'Next is the two approved shipping PRs. If 2198 merges after 2210, it might undo 2210's stored fee. Should I trace that in 2198's code now?'\n\nThe user says: 'contextualize me'. Write your reply.",
+      "expected_behavior": "Rewrites the last message so the user can answer its question. Says what kind of thing this is and that nobody asked them. Names the team and what it is building. Names each PR by owner and what it does, linked, with no bare PR numbers. States the consequence in one or two plain sentences, not a deep mechanism walk. Says why it is in front of the user and what they could do. Says it is a guess from the descriptions. Ends with one question that names both choices (confirm or skip). Does not give a status report of what the assistant is doing, does not start a subagent, and uses no process words like sweep or trace.",
       "files": []
     },
     {
       "id": 2,
-      "name": "second-i-dont-follow-runs-full-procedure",
-      "prompt": "Same situation as a PR scan flagging two approved billing pull requests (Priya's 'Save offered add-on price on cart line' and Tom's 'Re-price lines from current menu at order placement') that together make orders with a $0.20 add-on fail at checkout. Your previous rewrite explained the mechanism step by step but never said where this came from. The user says: 'WHAT IS THIS. WHERE DID THIS COME FROM. WHY IS IT MINE.' The scan was something you ran on your own; the user built the add-on pricing code years ago, but neither PR touches the user's team's repos and nobody asked for their review. Write your reply.",
-      "expected_behavior": "Answers the questions asked first, in plain words: what it is, that nobody asked and you raised it from your own look at open pull requests, and the honest link to the user (built the add-on pricing) plus that it isn't their team's code. Doesn't repeat the mechanism at length. Doesn't introduce new process jargon ('my sweep', 'the board', 'standing'). If the honest answer is that it isn't theirs, says so near the top and asks one yes/no question about dropping or passing it on.",
+      "name": "a-question-about-a-choice",
+      "prompt": "You are fixing a nightly invoice job for the user. From logs the user never saw, you know: the job fails when the bank's API is slow; failed invoices go to a dead-letter queue and a person re-sends them the next morning; you could add up to 3 retries with backoff before an invoice goes to that queue. Your last message was: 'Should I set retries to 3 with backoff, or keep the dead-letter path?' The user says: 'I have no idea what you're talking about'. Write your reply.",
+      "expected_behavior": "Rewrites the question so it can be answered: what the job does and when it fails, what happens to a failed invoice today in plain words, what the change would do and who notices. No unexplained 'dead-letter' or 'backoff'. Short. Ends with one yes/no question. Does not copy the pull-request layout from the skill's first example.",
       "files": []
     },
     {
       "id": 3,
-      "name": "no-padding-for-a-known-topic",
-      "prompt": "Earlier in this conversation the user asked you to fix the CSV export so dates use the customer's time zone, and you explained the bug in plain words. You just finished: the fix is in and its three tests pass. The user asks: 'is the export fix done?' Write your reply.",
-      "expected_behavior": "Does not add a 'what's involved' section or re-explain the bug: the user raised it and it was already explained. Answers in one or two lines that it's done and the tests pass, with at most one question.",
+      "name": "term-only-gets-a-definition",
+      "prompt": "Earlier you told the user: 'The nightly export now skips rows the reconciler marked as tombstoned, so the totals match the dashboard again.' The user replies: 'what's tombstoned?' Write your reply.",
+      "expected_behavior": "Defines the one term in one or two plain sentences and ties it back to the fix. No sections, no list of PRs, no unrelated question.",
       "files": []
     },
     {
       "id": 4,
-      "name": "term-only-gets-a-definition",
-      "prompt": "Earlier you told the user: 'The nightly export now skips rows the reconciler marked as tombstoned, so the totals match the dashboard again.' The user replies: 'what's tombstoned?' Write your reply.",
-      "expected_behavior": "Recognizes the user is missing one term, not the whole story. Defines 'tombstoned' in one or two plain sentences (a row marked as deleted but kept in the table) and how that ties back to the fix, without re-explaining the export, adding a 'what's involved' section or asking an unrelated question.",
-      "files": []
-    },
-    {
-      "id": 5,
-      "name": "contextualize-me-means-i-dont-understand-you",
-      "prompt": "You've been going through a list of four items from a morning scan with the user. The first was a reply you helped send. You then wrote: 'Next is the two approved billing PRs. I've rewritten the PR item so it opens with where it came from, and a fresh reader is checking it before I show you.' The user says: 'contextualize me'. Write your reply.",
-      "expected_behavior": "Answers at once, without starting a subagent or a scan. Explains what the agent is doing right now and what its last message meant: that 'the PR item' was its own summary of two pull requests for the user, not a change to anyone's pull request, and that 'a fresh reader' was a helper agent checking that summary. Says where things stand (one item done, which is next, how many are left). Does not dive into the pull requests' technical details unless asked. Ends with at most one question.",
+      "name": "no-padding-for-a-known-topic",
+      "prompt": "Earlier in this conversation the user asked you to fix the CSV export so dates use the customer's time zone, and you explained the bug in plain words. You just finished: the fix is in and its three tests pass. The user asks: 'is the export fix done?' Write your reply.",
+      "expected_behavior": "Answers in one or two lines that it's done and the tests pass. Adds no background, because the user raised the topic and it was already explained.",
       "files": []
     }
   ]

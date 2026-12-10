@@ -1,195 +1,145 @@
 ---
 name: contextualize
-description: "Write so that someone who didn't watch the work understands it on the first read. In the middle of a conversation, 'contextualize me' means 'I don't understand you': it answers at once with what Claude is doing, what its last message meant and where things stand, instead of re-explaining the topic. When the user asks for context, work out which kind they're missing: what this is and why it's in front of them, where it came from, what happened before, why it matters to them, what a word means, or how it works. A request for context is rarely a request for more depth. Before replies that raise something new, ask a question, or report work the user didn't see, it checks every name and label against what the user has actually seen, writes in the reader's order instead of the order things were found, and has a fresh agent read it cold. Use when the user says 'contextualize me', 'contextualize', 'more context', 'I don't follow', 'I have no idea what you're talking about', 'what is this', 'where did this come from', 'why are you telling me this', 'you're being cryptic', 'convoluted', 'explain properly'. Also run it on your own before you switch topic after a finished task, before any question to the user, and before you report work the user didn't watch (subagents, scans, scheduled runs, other sessions, long tool chains)."
+description: "Rewrite a message so the reader can act on it without having watched the work. 'Contextualize me' means 'I can't answer or use what you just said': the skill rewrites that last message so it says what the thing is, whose it is, what happens, why the reader would care and what is being asked, with no bare numbers or private labels. Use when the user says 'contextualize me', 'contextualize', 'more context', 'I don't follow', 'I have no idea what you're talking about', 'what is this', 'where did this come from', 'why are you telling me this', 'you're being cryptic', 'convoluted', 'explain properly'. Also run it on your own before you switch topic after a finished task, before any question to the user, and before you report work the user didn't watch (subagents, scans, scheduled runs, other sessions, long tool chains)."
 ---
 
 # Contextualize
 
 > **No em dashes.** Nothing this skill writes may contain an em dash; use a comma, colon or parentheses instead.
 
-When you've been working on something, you can't easily imagine not knowing it. That's the curse of knowledge, and it's a measured bias, not a lapse of effort. In one study, people who tapped a song's rhythm predicted that listeners would name half the songs. The listeners named 3 out of 120. Writing makes it worse. In a conversation, the listener stops you at the first unknown word. In a written reply, they can't, so they hit the gap and stop reading.
+## The test
 
-So "give me context" isn't one request. This skill is about working out which piece is missing, then writing it the way a person would explain it to a coworker who just walked in. It isn't a template. The right reply might be one sentence or a short story, depending on what the reader lacks.
+**Could the reader answer your question, or act on your message, using only what they have seen?**
 
----
+The reader has seen their own messages and your earlier replies. They have not seen tool output, subagent reports, files you opened or other sessions. They don't remember pull requests by number, and they don't know other people's work.
 
-## "Contextualize me" means "I don't understand you"
+When a message fails that test, it reads like this to them:
 
-When the user says it in the middle of a conversation, the problem is you, right now. They mean "I don't understand what you just said, or what you are doing." They don't mean "go back to the topic you were working on and explain it better."
+> Should we switch part 8877-FHK from rocket 837483 to 36474845-FHK?
 
-So the answer is about the conversation itself, and it comes at once:
+Every word of your message can be true, and the reader still can't answer. They don't know what the things are, whose they are, or why they would care.
 
-- **What you are doing right now**, in plain words, and why.
-- **What your last message meant.** Say again each thing it referred to: which thing "it", "the item" or "the rewrite" was.
-- **Where you both are**: what's done, what's in progress, and what comes next.
+## What "contextualize me" asks for
 
-Answer it inline, in that reply. Don't start a process first (a subagent, a scan, a cold read), because the user is waiting and lost. Don't switch to an older topic either. If the topic itself also needs explaining, do it after they know what's going on, and only if they want it.
+The user is saying: "What are you talking about? I can't answer or use what you just said." Rewrite **your last message** so it passes the test. Do it in that reply, right away.
 
-**Watch for words that sound like an action on someone else's thing.** "I've rewritten the PR item" was meant as "I rewrote my summary of that pull request for you." The user read it as "I edited someone else's pull request." Name the object exactly: "my explanation of the two pull requests", not "the item".
+It is not a request for:
 
-Field-tested the hard way: the user said "contextualize me" after a confusing message. The agent went back to the code changes it had been discussing and started a cold-read agent on a new explanation of them. The user still didn't know what the agent was doing, and its next message ("I've rewritten the checkout PR item...") read as if it had edited a colleague's pull request.
+- **More depth.** A longer explanation of how the bug works is still about things they can't place.
+- **A status report.** Don't answer with what you are doing or a list of what's done and what's left.
+- **A process.** Don't start a subagent or a scan first. They are waiting.
 
----
+## What the rewrite has to carry
 
-## What people mean by "context"
+These are the things the reader was missing. Give each one that applies, in plain words, and stop. This is a checklist of gaps, not a layout.
 
-People mean one of six things, often more than one at a time:
+- **What kind of thing this is**, in a few words: a possible bug in another team's work, a question someone asked them, a decision about their own code.
+- **Whether anyone asked them.** If nobody did, say "Nobody asked you about this."
+- **Who is doing what.** Name the team or person and what they are building, in one sentence.
+- **Each thing by owner and by what it does**, with a link. Write "[Priya's PR](url) saves the price the customer saw", not "#815". Numbers and keys only go inside links or parentheses.
+- **What happens**, in one or two sentences a person would say out loud. Give the consequence, not the mechanism. Keep the mechanism for when they ask.
+- **Why it's in front of them.** Name their link to it and what they could do about it.
+- **What is checked and what is a guess.**
+- **The question**, with what each answer leads to: "Should I read the code to confirm, or should we skip this one?"
 
-| They're missing | What they'd ask out loud | What answers it |
-|---|---|---|
-| **Orientation** | "What is this? Why am I seeing it?" | What the thing is, in plain words, and why it reached them now |
-| **Where it came from** | "Where did this come from? Who asked?" | How you found it, and who raised it, if anyone did |
-| **Background** | "What happened before?" | The earlier events that led here, and what changed since they last saw it |
-| **Stakes and the ask** | "Why does this matter to me? What do you want?" | Their link to it, and the decision or action you need |
-| **A term** | "What's X?" | What that one name or word refers to |
-| **How it works** | "How does that happen?" | The mechanism: one or two causes, not the full chain |
+If you can't say why it's in front of them, don't bring it up.
 
-**To tell which piece is missing, look at three things.**
+## Example
 
-- **The words.**
-  - "Where did this come from?" means where it came from.
-  - "Why are you telling me?" and "contextualize me" usually mean orientation and stakes.
-  - "What's X?" means a term.
-  - "How?" means how it works.
-- **The moment.**
-  - At the first mention of something, they're missing orientation.
-  - Coming back to a topic after other work, they're missing background: the goal, and what changed while they were away. People pick a set-aside task back up through a cue tied to its goal, and reorienting takes real effort.
-- **Who brought it up.** If you raised the topic and the user never asked about it, assume they need orientation, where it came from and stakes, before anything else. Their silent question is "why am I seeing this at all?", not "how does it work?". To you, the origin feels too obvious to say, and that's the curse of knowledge at work.
+The message that failed:
 
-**When they ask again, give a different kind of context, not more of the same.** A second "I don't follow" after a mechanism explanation means the mechanism was the wrong piece. Going deeper into it answers a question nobody asked.
+> Next is the two approved billing PRs. If 812 merges after 815, it might undo 815's saved add-on price. Should I trace that in 812's code now?
 
-Field-tested the hard way: an agent brought up two code changes the user had never heard of. The user asked for context three times. Each time, the agent explained in more depth how the two changes would break checkout. The user still didn't know what the changes were, how the agent had found them, or why it was their business. Each answer gave them more detail instead.
+The rewrite the user approved ("YES. FINALLY"):
 
----
+> The next thing on this morning's scan list is a possible bug in another team's work. Nobody asked you about it.
+>
+> The payments team is building checkout for paid add-ons. Two of their open PRs look like they clash:
+> - [Priya's PR](https://example.com/pr/815) saves the price the customer saw when they added the add-on.
+> - [Tom's PR](https://example.com/pr/812) replaces that saved price with today's menu price at checkout.
+>
+> If both merge, I think some orders with a cheap add-on could fail. Both PRs are approved, and neither one mentions the other.
+>
+> It's on your list because you built add-on pricing. You could warn them before they merge.
+>
+> I haven't read the code yet, so this is a guess. Should I read it to confirm, or should we skip this one?
 
-## How to write it
+Three rewrites failed before that one, each in a different way:
 
-These are principles, each with the reason behind it. Use what the situation needs.
+- **Deeper mechanism.** It explained minimum charges, which price gets stored, and why the payment check fails. The user still didn't know what the PRs were.
+- **The origin, in new jargon.** "My PR sweep surfaced it while scanning PRs across the org."
+- **A status report.** "I'm not doing anything right now. The reply is done, and I was moving to the next item..."
 
-- **Start with why it's in front of them.** Say what the thing is, where it came from, and why now, before any detail. A reader can't interrupt a written reply to ask. Clinical handoff formats (SBAR) open by naming the caller and the reason for the call. Journalism's "nut graf" tells readers early why they should care.
-- **Write in the reader's order, not the order you found things.** A draft that follows your own steps (I scanned, I found, I checked) reads as an interior monologue. Say how you found it in one line, when the reader needs to know where it came from. Don't build the reply around it.
-- **Say why it's theirs, or that it isn't.** Name the link: they built it, they own the screen, someone asked them. If nobody asked, say so. If you can't name the link, think twice before you bring it up.
-- **Pick one or two causes.** People want the causes that matter for their next step, not the complete chain. Completeness buries the point.
-- **Make it concrete.** Use one real example with real values, told in the order things happen. A list of facts sorted by component leaves the reader to put them in order.
-- **Ask for what you need.** Say plainly what you want them to decide or do. Without an explicit ask, the reader has to guess what you're hinting at.
-- **When they come back to a topic, restate the goal and what changed.** Don't assume the earlier reply is still in their head. People juggle a couple of other things between returns.
+A different case, to show the shape changes with the gap. The message that failed:
 
-**Sentences.** Follow "Say it plainly" in `/flagrare:write-docs`. The usual problems:
+> Should I set retries to 3 with backoff, or keep the dead-letter path?
 
-- **Nouns made from verbs**, which hide who did what. Write "Tom's change replaces the price", not "a price overwrite occurs".
-- **Stacked nouns**, like "an unpaid paid add-on". Write "an add-on the customer didn't pay for".
-- **Abstract verbs that stand in for a mechanism**, like "the two changes disagree". Say what each one does.
-- **Your own process words** (sweep, pass, trace, brief, board item), unless the user uses them too.
+The rewrite:
 
-Keep one fact per sentence, put the actor first, and keep sentences short. A reader working in their second language pays for every extra clause.
+> The nightly invoice job sometimes fails when the bank's API is slow. Today a failed invoice is set aside, and someone re-sends it by hand the next morning.
+>
+> I can make the job try again by itself, up to 3 times, before it sets an invoice aside. Most slow-API failures would then fix themselves.
+>
+> Should I add that?
 
----
+When only one word was unclear ("what's tombstoned?"), define the word in a sentence or two and stop.
 
-## Checks before sending
+## Sentences
 
-**Names.** List every name in the reply:
+Follow "Say it plainly" in `/flagrare:write-docs`. The usual problems:
 
-- people
-- pull request, ticket and issue numbers
-- systems, screens and product terms
-- acronyms
-- labels you made up
+- **Bare identifiers**: numbers, keys and row labels standing alone.
+- **Your own process words**: sweep, pass, trace, brief, item, board. Say what the thing is instead. "The item" can mean your summary or someone's pull request, and "I rewrote the PR item" reads as if you edited their pull request.
+- **Nouns made from verbs** and **stacked nouns**: "an unpaid paid add-on" becomes "an add-on the customer didn't pay for".
+- **Abstract verbs that stand in for what happens**: "the two changes disagree". Say what each one does.
 
-For each one, ask whether the user saw it explained in text they actually read. Their own messages count. An earlier reply of yours counts only if it explained the name, not if it just used it. Tool output, subagent reports, files you opened and other sessions don't count, because the user never saw them. The user's own old work doesn't count as remembered either.
+Keep one fact per sentence, put the actor first, and keep sentences short.
 
-Give each name that fails one plain clause, with a link after it: "[the change that saves the price the customer saw (#815)](url)". A link proves a claim, and it never replaces the sentence that says what the thing is.
+## Before you send it, without being asked
 
-**The point.** Write one sentence: what happens, to whom, and why it reaches the user now. If you can't, read more before you write. If the point is a guess you haven't checked, the reply says so.
+Run the test on any message that raises something the user didn't ask about, asks them a question, or reports work they didn't watch. The moment that fails most often is "Next is..." right after a finished task.
 
-**A cold read.** When the reply carries a decision or will be posted, give a fresh agent only the reply text. Don't fork your own context, because an agent that knows what you know can't see the gaps. Ask it two things:
+List every name, number and label in the message. Each one the user hasn't seen explained gets its plain clause, or goes. The user's own old work doesn't count as remembered.
 
-- What can't it follow?
-- What's the point, in two sentences?
+For a message that will be posted, or that carries a costly decision, a fresh agent can read it cold. Give it only the text the user saw plus your message, and ask what it is being asked and what it can't follow. Don't do this while the user is waiting on a "contextualize me".
 
-Fix what it lists. If its two sentences don't match your point, change the opening. Skip the cold read when the user is waiting on you because they're lost: answer first.
+## When they ask again
 
----
+A second "I don't follow" means the rewrite still fails the test. Don't add depth. Check which gap is still open:
+
+| They're missing | What they'd ask out loud |
+|---|---|
+| What this is, and why they're seeing it | "What is this?" |
+| Where it came from | "Where did this come from? Who asked?" |
+| What happened before | "What happened?" |
+| Why it matters to them, and what you want | "Why should I care?" |
+| What a word means | "What's X?" |
+| How it works | "How does that happen?" |
+
+Their words usually say which one. Answer that one first.
 
 ## Length
 
 Context costs words. Pay for them by cutting how you found it, caveats and history. Never cut the clause that says what a thing is.
 
-If the user has a reply-length check (for example from `/flagrare:communication-setup`), a reply they asked to have contextualized is a request for depth. Offer to add their word for it ("contextualize") to the check's depth words, so the rewrite isn't trimmed back into the shape that failed.
-
----
+If the user has a reply-length check (for example from `/flagrare:communication-setup`), offer to add their word for this ("contextualize") to its depth words, so the rewrite isn't trimmed back into the message that failed.
 
 ## Make it run every time
 
 A skill that only runs when asked can't fix a habit. Offer to add one rule to the user's reply rules (through `/flagrare:communication-setup`, or in `CLAUDE.md`). Ask first, because those rules speak for the user:
 
-> Before bringing up something new, asking a question or reporting work I didn't watch: say what it is, where it came from and why it's mine before any detail, and explain every name I haven't seen explained.
-
----
+> Before bringing up something new or asking me a question: say what it is, whose it is, why I'd care and what each answer leads to. No bare numbers.
 
 ## Settings
 
-Optional: `~/.claude/skills/flagrare/contextualize/reader.md` keeps two lists about the reader:
-
-- **Knows:** their domain's terms, the systems they own, and the people they work with.
-- **Doesn't know:** terms they asked about before.
-
-The name check treats terms in "Knows" as explained. Each time the user asks what something means, add the term to "Doesn't know". Without the file, assume the reader knows the vocabulary of their own job, and nothing from this session they didn't read.
-
----
-
-## Example
-
-This shows the principles at work. It isn't a shape to copy.
-
-A task just finished, and a scan the user never saw had flagged two approved pull requests. The agent's next reply was:
-
-> Next is the two approved billing PRs. If 812 merges after 815, it might undo 815's saved add-on price. Should I trace that in 812's code now?
-
-The user said "contextualize me". The agent went deeper into how it works. That was the wrong piece:
-
-> The risk is checkout failing for cheap add-ons. Two approved billing PRs disagree on which price an add-on keeps at order time:
-> - Card minimum: an add-on below the processor's minimum charge, like $0.20, is offered free.
-> - 815 (Priya): saves the offered price, so the add-on is stored at $0.
-> - 812 (Tom): re-reads today's menu price at order time and overwrites the saved one.
-> - The break: Orders sees an unpaid paid add-on and fails the order.
->
-> This is still the sweep's reading. Should I trace it in 812's code now?
-
-A version that gives orientation, where it came from and stakes, then one concrete cause:
-
-> Nobody asked you about this. While looking at open pull requests that touch checkout this morning, I found two that could make some orders fail once both are merged. I'm raising it because you built the add-on pricing they both change. Nobody on either PR has noticed yet, and I haven't read the code myself.
->
-> - [Save the price the customer saw (#815)](https://example.com/pr/815), by Priya, who owns checkout.
-> - [Use today's menu price when the order is placed (#812)](https://example.com/pr/812), by Tom on the menu team.
->
-> Here's the case: the app shows a $0.20 add-on as free, because the card processor can't charge less than $0.50. Priya's change saves it at $0. Tom's change then puts the $0.20 back, so checkout rejects the order as unpaid.
->
-> Should I read Tom's change to confirm that before either one merges?
-
-If the honest answer to "why is this yours?" had been "it isn't", the reply should have said that in its first lines, and maybe never been sent.
-
----
-
-## Anti-patterns
-
-- **Going deeper when asked again.** Give a different kind of context instead.
-- **Re-explaining the topic when the user doesn't understand you.** "Contextualize me" in the middle of a conversation is about your last message and what you're doing now, not about the subject you were working on.
-- **Making the user wait.** A subagent or a scan before the answer leaves a lost user more lost. Answer first.
-- **Fixing only the gap the user named.** Re-check all six kinds. Otherwise the next rewrite fixes the mechanism and still has no origin, and the one after gives the origin in new jargon.
-- **Not answering the question they asked.** "Where did this come from?" gets the origin in the first sentence.
-- **Context only inside a question's options.** The buttons of a multiple-choice prompt aren't context. Put it in the reply, before the question.
-- **Evidence instead of explanation.** Tables of file and line numbers, counts and run results. Evidence comes after the story, and only when it changes the decision.
-- **A template where a sentence would do.** When only one term was unclear, define the term and stop.
-
----
+Optional: `~/.claude/skills/flagrare/contextualize/reader.md` keeps two lists about the reader. "Knows" holds their domain's terms, the systems they own and the people they work with. "Doesn't know" holds terms they asked about before. Add a term to "Doesn't know" each time the user asks what something means. Without the file, assume the reader knows the vocabulary of their own job, and nothing from this session they didn't read.
 
 ## Sources
 
-The research behind this skill is in `docs/research/2026-12-10-what-people-mean-by-context.md`: Miller on how people explain, Clark and Brennan on grounding, the curse of knowledge, memory for interrupted goals, SBAR, the nut graf, and plain-language guidance on nouns made from verbs.
+The research behind this skill is in `docs/research/2026-12-10-what-people-mean-by-context.md`: how people explain things to each other, grounding in conversation, the curse of knowledge, clinical handoffs (SBAR) and plain-language guidance.
 
 ## Cross-references
 
 - `/flagrare:write-docs`, "Say it plainly": the sentence rules.
-- `/flagrare:communication-setup`: reply rules and the length check, where the always-on rule and the depth word go.
+- `/flagrare:communication-setup`: reply rules and the length check.
 - `/flagrare:fact-check`: checks claims before you say what's checked and what's a guess.
-- `/flagrare:controlled-english`: for text a machine or a translator must parse. This skill is for replies and drafts that people read.
