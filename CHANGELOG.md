@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.110.1: 2026-12-10
+
+"Contextualize me" is about you, not the topic.
+
+### Fixed Skills
+
+- **`/flagrare:contextualize`, "I don't understand you"**: in the middle of a conversation, the skill read "contextualize me" as "explain the topic better". It went back to the subject it had been working on and started a cold-read agent on a new explanation of it. What the user meant was "I don't understand what you just said, or what you are doing." The skill now answers that at once, without a subagent first. It covers what Claude is doing right now, what each thing in its last message referred to, and where things stand. The topic itself only gets explained after that, if the user wants it. The skill also flags words that sound like an action on someone else's work. Field-tested the hard way: "I've rewritten the PR item" was meant as "I rewrote my summary of that pull request". The user read it as "you edited a colleague's pull request".
+
 ## 1.110.0: 2026-12-10
 
 Context is a question about the reader, not about the topic.
