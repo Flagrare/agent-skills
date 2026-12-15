@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.112.0: 2026-12-15
+
+Ask who is asking before you answer.
+
+### Improved Skills
+
+- **`/flagrare:support-triage`, who is asking**: the skill already said to note the reporter's role, but nothing made the agent check it. A request came in through a support form, so the agent took the asker for a support agent and sent the runbook steps. She was a sales rep. She replied that this was another language to her and asked the engineer to call the customer and do the setup. Their product lead stepped in before anyone did: engineers don't work directly with customers, and "if we do it once, we'll do it dozens of times". He handed it to the enablement lead and still thanked the engineer for trying to help. Now step 1 starts by looking up the asker's job title and whether they're external (a contractor or outsourced agent), and the report names both. The role picks the reply and the tag: a sales rep gets the why and a hand-off to enablement, a support agent gets the runbook step, and the user is never offered for hands-on work with a customer. Setup asks who usually asks and who takes each kind of request, and the profile gains a **Who is asking and who to tag** section to hold the answer.
+
 ## 1.111.0: 2026-12-15
 
 The walk does not need a browser, only a way in.
