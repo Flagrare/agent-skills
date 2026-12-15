@@ -30,7 +30,8 @@ Read both at the start of every run. If they don't exist, build them before inve
    - Is there a public page per entity, and what's its URL pattern?
    - Is there an ops guide or runbook the reporters follow, and where does it live?
    - Where are replies drafted, and is anything ever posted directly? (Default: drafts only, always in the thread.)
-3. **Write the profile** with these sections: Entity and states, Data sources, Logs, Code map, Public view, Ops guide, Reply rules, Known traps (empty at first). Put query text in `recipes.md`, not in the profile.
+   - Who usually asks (sales reps, support agents, account managers, external contractors), and who takes each kind of request? For example: setup how-to goes to an enablement lead, hands-on customer work to the support team, technical problems to engineering.
+3. **Write the profile** with these sections: Entity and states, Data sources, Logs, Code map, Public view, Ops guide, Who is asking and who to tag, Reply rules, Known traps (empty at first). Put query text in `recipes.md`, not in the profile.
 4. Tell the user in two lines what you saved and where, then continue with the investigation.
 
 Each later run adds to the profile: a trap that cost time goes into **Known traps** with one line on how it misled you; a query you had to work out goes into `recipes.md`.
@@ -38,7 +39,8 @@ Each later run adds to the profile: a trap that cost time goes into **Known trap
 ## 1. Read the report and everything around it
 
 - Read the whole thread through the profile's chat reader, including replies that came in while you worked. If someone is already on it, say who and what's left. A question asked by someone else does not mean it's handled; the user decides whether it's theirs.
-- Note who reported it and their role. Ops, finance, sales and account managers need different words. Check the role instead of guessing it.
+- **Check who is asking before anything else.** Look up their job title in the chat tool's profile, and whether they are external (a contractor or outsourced agent, often marked in their display name). Never guess it from the thread: a request that reads like a support ticket can come from a sales rep. Say the title and whether they're external in the report to the user.
+- **Let the role decide the reply and the tag**, using the profile's **Who is asking and who to tag**. Ops, finance, sales and account managers need different words. A sales rep can't follow a runbook in an admin tool, so they get the why in a sentence or two and a hand-off to whoever does enablement. A support agent gets the runbook step. Never offer the user for hands-on work with a customer (calling them, doing their setup), even when the reporter asks for it: route it to the team that owns it. Field-tested the hard way: an engineer sent runbook steps to someone they took for a support agent. She was a sales rep, and asked the engineer to call the customer. Their product lead stepped in: engineers don't work directly with customers, and "if we do it once, we'll do it dozens of times".
 - Collect the entity id, linked cases or tickets, screenshots (describe them) and dates.
 - Search chat and meeting notes for the same entity or symptom in recent weeks. Earlier threads often hold the first half of the story: an earlier outage, a previous migration, a product decision already made.
 - Open the profile's **Ops guide** and find the section that covers this case. Note three things: whether it answers the question, whether the reporter followed it, and whether anything in it is wrong or missing for this case. Many reports are a step the guide covers that nobody found.
