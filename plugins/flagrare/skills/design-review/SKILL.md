@@ -33,6 +33,15 @@ pattern genuinely isn't defined, derive it from the system's north-star, write i
 first, then build it.** If no system exists, establish the minimal one (a spacing scale, a type
 scale, ~2-3 text weights, one accent) before styling screens.
 
+### When it isn't a web page
+
+Every lens here applies to any interface: a desktop or mobile app, an editor add-on, a game menu, a text interface. The examples speak in web terms, so translate them with the table in `/flagrare:ux-audit`'s `references/surfaces.md`:
+
+- **The design system** is wherever the interface keeps its look: theme resources, style constants in the code, a palette file, the host application's own theme when the target lives inside another product.
+- **Tokens and scales** are the values those sources define. When none are written down, measure the captures and treat the values already in use as the scale.
+- **An interface inside a host** (an add-on, an extension, an embedded panel) answers to two systems: its own and the host's. Say which one wins where they differ, and check that it does not fight the host's chrome.
+- **A text interface** has hierarchy too: order, spacing, weight, colour, and how much is printed at all.
+
 ### The system coverage inventory (mandatory, before any lens)
 
 Reading the system for *tokens* is not the same as reading it as a *checklist*. Before diagnosing,
@@ -53,7 +62,7 @@ personality). You need both instruments.
 
 ## Called by `/flagrare:ui-review`
 
-When the arguments start with `called by /flagrare:ui-review, diagnose only`, the caller owns the browser session, the report and the fixes. Run step 1 (Diagnose) in full, inventory included, with three changes:
+When the arguments start with `called by /flagrare:ui-review, diagnose only`, the caller owns the session (a browser, or the driver for another kind of interface), the report and the fixes. Run step 1 (Diagnose) in full, inventory included, with three changes:
 
 - **Work from the screenshots and source the arguments name.** Do not open a new tab or walk the screen again; the walk already captured every state. If a state is missing, say which one, so the caller captures it in its own tab.
 - **Skip step 2 (Apply).** Edit nothing. The caller applies fixes after its merged report is on disk.

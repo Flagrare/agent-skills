@@ -49,9 +49,23 @@ anything. Most are about restraint, and they're what separate this skill from ca
  uncommon. The litmus test: *would this still be charming on the 50th encounter?* If no, make
  it rarer, quieter, or motion-free.
 
+## Outside the web
+
+The feel of an interface is not a web concern. The rules here hold for a native app, an editor add-on, a game menu or a text interface; only their spelling changes. Translate with the table in `/flagrare:ux-audit`'s `references/surfaces.md`:
+
+- **"CSS-first"** means: use the toolkit's own cheapest animation (its tween, its transition, its built-in state styles) before a custom loop.
+- **"`transform` and `opacity` only"** means: animate what the platform draws without laying the screen out again. Usually offset, scale, rotation and transparency.
+- **"`prefers-reduced-motion`"** means: the platform's reduce-motion setting, or the app's own. Every animation still ships with that path.
+- **"Gate hover behind `(hover: hover)`"** means: hover feedback only where a pointer exists, and nothing a user needs behind hover alone.
+- **A text interface** has feel as well: how fast the first output appears, a progress line for a long wait, and no spinner for a short one.
+
+The frequency gate and "first, do no harm" do not translate. They apply as written.
+
+---
+
 ## Called by `/flagrare:ui-review`
 
-When the arguments start with `called by /flagrare:ui-review, diagnose only`, the caller owns the browser session, the report and the fixes. Run steps 1 and 2 of the workflow (read each interaction and its frequency, decide what should and shouldn't animate) for every interaction in the inventory the arguments pass, with three changes:
+When the arguments start with `called by /flagrare:ui-review, diagnose only`, the caller owns the session (a browser, or the driver for another kind of interface), the report and the fixes. Run steps 1 and 2 of the workflow (read each interaction and its frequency, decide what should and shouldn't animate) for every interaction in the inventory the arguments pass, with three changes:
 
 - **Judge from the inventory, the screenshots and the source.** The walk already captured hover, pressed, loading and the reduced-motion states; check those shots instead of guessing. If a state is missing, say which one, so the caller captures it in its own tab.
 - **Skip steps 3 to 5 (apply).** Edit nothing. The caller applies fixes after its merged report is on disk, following this skill's rules.

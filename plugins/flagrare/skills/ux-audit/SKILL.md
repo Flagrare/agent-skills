@@ -1,6 +1,6 @@
 ---
 name: ux-audit
-description: "Goal-locked UX audit. Drives a real browser through every reachable route (or a user-specified scope) and every visible affordance, screenshots each state, and ships a severity-ranked findings table (High/Medium/Low) with location, why-it's-painful, and recommended fix. Installs Chrome DevTools MCP automatically if missing. Pretends to be a first-time user, surfaces jargon, mystery glyphs, dead-ends, choice paralysis, color-only signals, jarring tone, broken empty states. Use when the user says 'UX audit', 'test all paths', 'click through everything', 'pretend to be a user', 'find painful flows', 'find UX issues', 'usability pass', 'walk through the app', or after a feature lands and before a release. Triggers even if 'audit' isn't in the request, any phrasing about exhaustively trying the app from a user's perspective qualifies."
+description: "Goal-locked UX audit of any interface: a web app, a desktop or mobile app, an editor add-on, a game screen, a terminal tool. Drives the real interface (a browser for a web app; otherwise the project's own UI test harness, a simulator, or the user's captures) through every reachable screen (or a user-specified scope) and every visible affordance, screenshots each state, and ships a severity-ranked findings table (High/Medium/Low) with location, why-it's-painful, and recommended fix. Installs Chrome DevTools MCP automatically if missing. Pretends to be a first-time user, surfaces jargon, mystery glyphs, dead-ends, choice paralysis, color-only signals, jarring tone, broken empty states. Use when the user says 'UX audit', 'test all paths', 'click through everything', 'pretend to be a user', 'find painful flows', 'find UX issues', 'usability pass', 'walk through the app', or after a feature lands and before a release. Triggers even if 'audit' isn't in the request, any phrasing about exhaustively trying the app from a user's perspective qualifies."
 ---
 
 # UX Audit
@@ -18,6 +18,18 @@ The persona matters. Drop the engineer-with-context lens; adopt the new-user len
 Teams ship features they can no longer see. Designers, PMs, and engineers all develop blindness to their own product, they know which button does what, so they stop noticing that the button is mislabelled, that the empty state is hostile, that the "Ash" mode is a void, that the modal traps the user, that the toast says "this project has been quiet for weeks" about a project the user created twelve seconds ago. Static checks don't catch these. Unit tests don't catch these. PRs don't catch these. A human cold-walking the app catches them, but humans are expensive and forget what they noticed five minutes later.
 
 This skill is the cheap, consistent, written-down version of that walk. The output is a markdown artifact (not a slide deck, not a JIRA dump) that the team can read, prioritise, and act on the same day.
+
+---
+
+## Any interface, not only the web
+
+The steps below use a web app as the worked example: routes, a browser, Chrome DevTools. The same walk applies to every interface a person operates. Before Step 1, read `references/surfaces.md`, pick the **surface** and the **driver** it describes, and say both in one line.
+
+- **A web app:** follow the steps as written.
+- **Anything else:** read "route" as "screen", "navigate" as "put the interface in that screen with the driver", and "snapshot" as "list what the user can operate". The Chrome prerequisites in Step 1 and the browser setup in Step 3 do not apply; the driver's own setup replaces them. Everything else applies in full: the goal, the Todo list, the per-screen protocol, the finding triggers, logging as you go, coverage discipline.
+- **Only captures to work from:** this is a static review. Say so at the top of the findings, list the states you could not see, and ask the user for them.
+
+Never replace the walk with your own read of one screenshot because the target is not a web page. Field-tested the hard way: asked to review a card inside an editor add-on, the walk was skipped because "the skill is for browsers", and a short opinion on one screenshot went out as the review. The project had a test harness that could open every state of that card in a real window.
 
 ---
 
@@ -55,7 +67,7 @@ After setting the goal, also create a Todo list (one item per route within scope
 
 ### Prerequisites -- do not skip, do not degrade, do not ask permission
 
-1. **Chrome DevTools MCP must be available.** This skill requires `take_screenshot`, `take_snapshot`, `navigate_page`, and `click`/`fill` from Chrome DevTools MCP. If the tools are not available in this session, **fix it yourself without blocking**. Be fully autonomous -- do not stop and wait for the user at any point in this checklist.
+1. **For a web app, Chrome DevTools MCP must be available** (for any other surface, set up the driver from `references/surfaces.md` instead, with the same rule: do it yourself, do not degrade). This skill requires `take_screenshot`, `take_snapshot`, `navigate_page`, and `click`/`fill` from Chrome DevTools MCP. If the tools are not available in this session, **fix it yourself without blocking**. Be fully autonomous -- do not stop and wait for the user at any point in this checklist.
 
    **A. Is the chrome-devtools-mcp plugin installed?**
    - Check: look for `chrome-devtools-mcp:chrome-devtools` in the available skills list
@@ -272,6 +284,7 @@ This skill is intentionally rigid about *coverage* but flexible about *technique
 
 - **Viewport**: desktop apps audit at 1440×900; tablet at 834×1194. Confirm with the user once.
 - **Persona**: default is "first-time user." If the user asks for "power-user audit" or "returning-user audit," shift the lens, the findings change.
+- **Surface**: for anything that is not a web app, the driver comes from `references/surfaces.md`; the rest of this bullet is about web apps.
 - **Tooling**: Chrome DevTools MCP is required. Step 1 says to install it yourself if missing. Only if installation genuinely fails (npm not available, network down, permission denied after sandbox bypass) is Playwright MCP an acceptable fallback (you lose console diagnostics and the accessibility tree but retain screenshots and navigation). If neither works, **do not run the audit** -- tell the user what failed and stop. Never fall back to a "code-level audit" or static analysis; that is a different activity entirely.
 - **Auth**: if the app has no self-serve registration, ask for test creds. If credentials are sensitive, ask whether to test the auth-gated half at all.
 

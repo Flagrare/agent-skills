@@ -1,6 +1,6 @@
 ---
 name: ui-review
-description: "Full UI pass on one screen, dialog or flow: runs /flagrare:ux-audit, /flagrare:design-review and /flagrare:interaction-polish together, in that order, on the same browser session and the same screenshots, then ships ONE findings report (a single severity-ranked list, each finding tagged UX / Design / Interaction, overlaps merged) followed by the fixes it applied and the principle behind each. The first-time-user walk drives the real UI and gathers the evidence; the design lens diagnoses those screenshots (system coverage inventory, squint test, subtraction, ranked top 3); the interaction lens works on the interactions the walk found (press feedback, loading and transition states, frequency-gated motion, reduced motion). When a demo or before/after is part of the output it ships an MP4 recorded in real time with a visible cursor, never a GIF stitched from screenshots. Use when the user says 'UI review', 'review this screen', 'full pass on this page', 'audit and polish this', 'design and UX pass', 'make this screen good', 'run all three UI skills', or names one screen and asks for UX, design and feel in one go. Use a single source skill instead when only one lens is wanted."
+description: "Full UI pass on one screen, dialog or flow of any interface (a web app, a desktop or mobile app, an editor add-on, a game screen, a terminal tool): runs /flagrare:ux-audit, /flagrare:design-review and /flagrare:interaction-polish together, in that order, on the same session and the same screenshots, then ships ONE findings report (a single severity-ranked list, each finding tagged UX / Design / Interaction, overlaps merged) followed by the fixes it applied and the principle behind each. The first-time-user walk drives the real UI and gathers the evidence; the design lens diagnoses those screenshots (system coverage inventory, squint test, subtraction, ranked top 3); the interaction lens works on the interactions the walk found (press feedback, loading and transition states, frequency-gated motion, reduced motion). When a demo or before/after is part of the output it ships an MP4 recorded in real time with a visible cursor, never a GIF stitched from screenshots. Use when the user says 'UI review', 'review this screen', 'full pass on this page', 'audit and polish this', 'design and UX pass', 'make this screen good', 'run all three UI skills', or names one screen and asks for UX, design and feel in one go. Use a single source skill instead when only one lens is wanted."
 ---
 
 # UI Review
@@ -10,6 +10,14 @@ One target, three lenses, one report. A first-time user walks the screen, a seni
 > **No em-dashes.** Nothing this skill writes may contain an em-dash; use a comma, colon, or parentheses instead. Enforced by a repo hook. See `/flagrare:write-docs`.
 
 This skill orchestrates three existing skills in sequence. It does not duplicate their logic: each one's rules still apply in full, and this file only says how they share evidence and how their findings merge.
+
+---
+
+## Any interface
+
+The chain is the same for every interface a person operates. The steps name a browser because a web app is the worked example. For anything else, pick the surface and the driver from `/flagrare:ux-audit`'s `references/surfaces.md` in Step 1, and read "tab" as "the one session that driver gives you".
+
+The three skills always run, in order, whatever the surface. When the driver can only give captures, the report says "static review" at the top and lists what was not seen. Never hand over your own short review in place of the chain.
 
 ---
 
@@ -48,7 +56,7 @@ Also create a Todo list with one item per step below, plus one item per state of
 ### Step 1: Pin the target and the session
 
 1. **Name the target** in one line: the route or URL, the screen or dialog, and for a flow, its start and end. Find its source files (the route file, the components it renders, the styles and tokens they use). A URL with no source in the repo is a report-only run: say so up front, the fixes become recommendations.
-2. **Open one browser session** following `/flagrare:ux-audit`'s Prerequisites and Step 3 (Chrome DevTools MCP, one dedicated tab the user can watch, mobile-first viewport unless the target is desktop-only). This tab is the only one the three lenses use.
+2. **Open one session.** For a web app, a browser session following `/flagrare:ux-audit`'s Prerequisites and Step 3 (Chrome DevTools MCP, one dedicated tab the user can watch, mobile-first viewport unless the target is desktop-only). For any other surface, the driver picked from `surfaces.md`, shown to the user working in a real window once. This session is the only one the three lenses use.
 3. **Create `.ui-review/`** for all output: numbered screenshots, the UX lens's table, the merged report, and any video.
 
 ### Step 2: Walk it with `/flagrare:ux-audit`
@@ -136,6 +144,8 @@ Screenshots in `.ui-review/`, before/after video `.ui-review/before-after.mp4` (
 
 If the user asked for a demo or a before/after, or the main fixes are interactions that a still image cannot show, record the **before** now, while the code is untouched. Follow `references/demo-video.md`: a short Playwright script replays the interaction with `recordVideo` and a visible cursor, in real time, and ffmpeg converts it to MP4. This is a replay of one scripted path, not a second walk.
 
+Off the web, record with the surface's own recorder (see `references/demo-video.md`, "Not a web page").
+
 Never assemble a GIF from screenshots. A stitched GIF drops the timing, which is exactly what an interaction fix changes, and reads as a slideshow.
 
 ### Step 7: Apply the in-scope fixes
@@ -167,6 +177,7 @@ End with one short message:
 
 ## Anti-patterns
 
+- **Skipping the chain because the target is not a web page.** The surface changes the driver, not the method. Run all three skills, or say plainly which one could not run and why.
 - **Walking the UI three times.** One session, one screenshot set. The design and interaction lenses read what the walk captured; a missing state is captured once, in the same tab.
 - **Letting `/flagrare:ux-audit` set its own goal.** It would replace this skill's goal and the chain would stop after the walk.
 - **Three reports stapled together.** The deliverable is one list with one severity ladder. Separate per-lens sections bury the overlaps the merge exists to find.

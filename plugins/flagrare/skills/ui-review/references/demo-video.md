@@ -99,3 +99,14 @@ ffmpeg -y -i .ui-review/video/before/before.webm -i .ui-review/video/after/after
 The two clips rarely have the same length. `hstack` ends at the shorter input by default, so record both with the same trailing pause. To label the halves, add `drawtext=text='Before':x=20:y=20:fontsize=28:fontcolor=white:box=1:boxcolor=black@0.5` to each input before `hstack`; if ffmpeg was built without `drawtext`, put the labels in the report caption instead.
 
 Watch the result once before shipping it: the cursor is visible, the press lands on the right control, and nothing renders a loading spinner where the real interaction would not.
+
+## Not a web page
+
+Playwright only records browsers. For any other interface, keep the same rules (real time, the pointer or focus visible, one scripted path replayed for before and after, MP4 out) and record with what the surface has:
+
+- **A game engine or its editor:** the engine's movie writer, driven by the project's test harness.
+- **A mobile app:** the simulator's or emulator's screen recording.
+- **A desktop window:** a screen capture limited to that window, with ffmpeg or the system recorder.
+- **A text interface:** a terminal recording, converted to MP4.
+
+Combine before and after with the same ffmpeg side-by-side command as above.
