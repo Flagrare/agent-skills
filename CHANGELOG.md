@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.111.0: 2026-12-15
+
+The walk does not need a browser, only a way in.
+
+### Improved Skills
+
+- **`/flagrare:ui-review`, `/flagrare:ux-audit`, `/flagrare:design-review`, `/flagrare:interaction-polish`, any interface**: the four skills were written with a web app in mind: routes, a browser tab, CSS. Asked to review a small card inside an editor add-on, the agent decided the chain "is for browsers", skipped all three skills, and handed over its own short opinion of one screenshot as the review. The user had to ask whether the sub-skills had run. They had not, and the project had a test harness that could open every state of that card in a real window. Now a shared guide, `ux-audit/references/surfaces.md`, has the agent pick the surface and its driver before the first step: the interface's own automation first (Chrome DevTools for the web, the project's UI test harness, a simulator, a terminal), then a screen tool the user allowed, then a small capture hook, and the user's own captures last. A run on captures alone is reported as a static review, with the states it never saw listed. The guide translates each web term (route, tab, viewport, hover, reduced motion, tokens, `transform` and `opacity`, the video recorder) into what it means for a desktop or mobile app, an editor add-on, a game screen or a text interface, and adds the checks that only exist off the web: display scale, the host application's own chrome, window size limits, keyboard-only use. Each skill carries a short section pointing there, and each says the same thing: the surface changes the driver, never the method.
+
 ## 1.110.2: 2026-12-10
 
 The test is whether you can answer the question.
