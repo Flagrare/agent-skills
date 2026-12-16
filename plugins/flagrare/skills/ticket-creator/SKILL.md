@@ -299,11 +299,32 @@ Titles follow: `[PREFIX] Summary`
 
 Optionally include service name: `[BE][billing-service] Summary`
 
-Summary should be concise and action-oriented. If you have seen the ticket before, it should fully remind you what it is about.
+The board shows nothing but the title, so the title has to work alone: someone who never opened the ticket should know which case it is about, what is wrong or what changes, and where to look. Build every title from the slots for its type, in this order, then run the checks.
 
-Titles pass the same three-reader bar as bodies, and they matter more, because the board shows nothing else. A Story or Task title names the WORK: a verb, the thing that changes, and where. "Update the review query and Hex links so reviewers see order reports" says what someone will do; "Reviewers can find reports on orders" only describes the end state and hides the work. An outcome or a state alone ("X can do Y", "CX is ready for launch", "Monitor the feature") is never a title; add the outcome after "so" when it fits. Plain language, no internal field names (`flip_back_at`), no coined shorthand ("sweep", "wire", "passthrough"), nothing that requires the meeting. "Hourly job: put things back on sale when their return time passes" beats "Sold-out sweep: flip past-due rows back". If the title needs the body to be understood, rewrite the title.
+### Slots by type
 
-Write the title in the reporter's vocabulary, not the investigation's. After debugging, the mechanism feels like the point; it isn't, the reader recognizes the symptom. For bugs, the title states what the user sees, quoting the on-screen error text when it's short: `Modifier saves show "Could not save" errors for changes that actually saved` beats `Save reports failure even though the write committed`. Words like "committed", "read-back", "misclassifies" belong in the body, never the title.
+| Type | Formula | Example |
+|---|---|---|
+| Bug | **Case** + **what the user sees** + **where** | `No-show orders say "Your payment has been refunded" in the customer app` |
+| Story / Task | **Verb** + **what changes** + **where** (+ "so" + outcome, when it fits) | `Update the review report links so reviewers see each order's report` |
+| Spike | **Find out / Decide** + the question | `Decide whether expired coupons stay visible in order history` |
+| Epic | the **outcome** for users, in their words | `Customers can reorder a past order in one tap` |
+
+- **Case** is the situation the reader recognizes: a kind of order, account or action ("No-show orders", "Saving a draft twice"). It goes first, because it is what tells one ticket from its neighbors on the board.
+- **What the user sees** is the symptom, not the mechanism. When the screen shows text, quote it exactly, as long as it is short (about 8 words). A paraphrase makes the reader guess which message it is.
+- **Where** is the place in the user's words ("the customer app", "the order list"), never a route, component, service or table name.
+- **Verb** names the work someone will do. An end state alone ("X can do Y", "X is ready", "Monitor the feature") hides the work; put the outcome after "so" instead.
+
+### Checks before it ships
+
+1. **Read it cold.** Could someone who never saw the ticket say which screen to open and what they would find? If they need the body, rewrite the title.
+2. **The subject is the case, not a screen.** "Upcoming tells the customer..." makes a screen name the actor; "No-show orders say..." makes the case the subject.
+3. **The distinguishing words come first.** Boards cut titles at about 60 characters, so the case and the symptom go in the first half and the place goes last.
+4. **No investigation words.** Field names, constants, function names and coined shorthand ("sweep", "wire", "read-back", "passthrough") belong in the body.
+5. **No owner and no fix in a bug title.** A bug title says what is wrong. Who decides and how it gets fixed go in the body, if anywhere.
+6. **About 80 characters**, prefix included. Longer usually means the mechanism leaked in.
+
+Field-tested the hard way: a bug went out as `Upcoming tells the customer their payment was refunded after a no-show`. Every word was true, but the screen's internal name was the subject, the message was paraphrased, and the case came last. Rewritten with the slots, it became `No-show orders say "Your payment has been refunded" in the customer app`, and the user said it was much clearer. Both titles followed the old prose rules; the slots and the checks are what catch it on the first draft.
 
 ---
 
@@ -479,7 +500,7 @@ Specific and testable. When a criterion quotes text the user will read, quote th
 - [ ] No local file numbers anywhere (text, dependency lines, epic, charts); other tickets are named by what they do or by tracker key.
 - [ ] (Backlogs) The breakdown follows the team's precedent from Step 0.25: same seams, same cross-cutting tickets, the precedent's late additions pre-empted, deviations stated in the INDEX.
 - [ ] Passes the three-reader test: a junior dev knows exactly what to build, a PM sees the value, a manager gets it from the Goal alone.
-- [ ] Bug titles pass the symptom test: they say what the user sees (quoting real error/UI text when short), not the mechanism the investigation found.
+- [ ] Every title is built from its type's slots (*Title Convention*) and passes the six checks: case first for a bug, on-screen text quoted exactly, the place in the user's words, no investigation words, no owner or fix, about 80 characters.
 - [ ] Story and Task titles start with a verb and name what changes and where. Read the title alone: could someone start the work from it? "Monitor the feature", "X is ready" and "Users can do Y" fail. The Goal names the work too, not "make sure" or "get ready".
 - [ ] Every noun is the product's word, not the code's or the investigation's (read each sentence as the person who uses the screen), and every quoted message in the criteria reads on its own.
 - [ ] No unglossed acronym or team shorthand (glossed once: in the epic for a backlog, in the ticket for a standalone one); nothing that requires having been in the meeting.
