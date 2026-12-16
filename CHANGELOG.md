@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.113.0: 2026-12-16
+
+A second look at the same rows is not a second opinion.
+
+### Improved Skills
+
+- **`/flagrare:fact-check`, conclusions get their own test**: the skill checked that each fact could be reproduced, and never whether the conclusion drawn from it held. A reply said a dozen venues "never open", because each had hours rows with the same start and end time. The user asked for a fact check four times. Each one re-ran the query, saw the same rows and marked the claim confirmed. None read the venues' other rows, which held their real opening hours, and none noticed those venues were taking orders. The rows were empty leftovers that a sync writes when a day's hours end at midnight, and the wrong claim had already gone out to another team in a direct message. Now step 1 splits every claim into what was seen and what was concluded, the data rule reads the whole record and the code path that wrote the matching row, and a new step 3 asks what you would see if the conclusion were false, then looks for exactly that in a different source. A conclusion nobody tried to disprove stays unverified, however many times its premise was checked.
+
 ## 1.112.0: 2026-12-15
 
 Ask who is asking before you answer.
