@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.114.0: 2026-12-16
+
+A title is the whole ticket for anyone scanning the board.
+
+### Improved Skills
+
+- **`/flagrare:ticket-creator`, a framework for titles**: the title rules were a few paragraphs of prose, and a bug still went out as "Upcoming tells the customer their payment was refunded after a no-show". Every word was true, and it broke none of the written rules, but a screen's internal name was the subject, the on-screen message was paraphrased, and the case came last. The user rewrote it in their head before they could tell what it was about. The fix, "No-show orders say "Your payment has been refunded" in the customer app", came from a shape nobody had written down: the case first, the exact words the user sees, then the place. Title Convention is now a framework: one slot formula per ticket type (bug, story or task, spike, epic) with an example each, and six checks every title runs before it ships (read it cold, the case is the subject, the distinguishing words come first, no investigation words, no owner or fix in a bug title, about 80 characters). The presentation checklist points at the slots and checks instead of repeating a looser version of them.
+
 ## 1.113.0: 2026-12-16
 
 A second look at the same rows is not a second opinion.
