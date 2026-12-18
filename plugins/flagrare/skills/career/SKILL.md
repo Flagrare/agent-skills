@@ -83,6 +83,7 @@ Run `coordinator.py board` (the active initiative with its proposal, the proposa
 **Logged from your work:** <the impact scan's line: projects logged this run>
 **Measure:** check due: <up to 3 titles not checked this run, then "and N more">; checked: <title>: <verdict in plain words>, one per check this run; waiting for a launch date: <same>; <N> wins with no number
 **Needs you:** <each pending interactive step, one line with why>; for each of `own_work.building_candidates`: "You're already building <title>: take it to <manager> as the project you own?"
+**Answered with proof:** <proof_answers.this_week> this week (<proof_answers.last_week> the week before)
 **Heads up:** <balance message, only when warn is true>
 ```
 
@@ -95,6 +96,7 @@ Rules:
 - **The table follows impact-scan's rules:** plain product language, no ticket keys or row ids in cells, verb-first actions, a next step in every row.
 - **The Measure line** comes from `measure` in the board data. Print it when this run checked something, or when `count` is above 0 and `reminders` is not false, and omit any empty group (no "check due:" when nothing is due). The `checked:` group comes from the measure-impact step's results, since a recorded check no longer counts in `measure`. When `measure.error` is set, put "measurements file unreadable" in the caveat line instead; when `measure.problems` is not empty, add "<N> saved measurements could not be read" there. Interactive: the closing question may offer to measure one of the wins with `/flagrare:measure-impact`; scheduled: only list them. Due checks are not offered: the run already ran them.
 - **The map line marks inferred dates as inferred**, and when the map has no people, rubric or calendar yet, it says which part is missing instead of guessing.
+- **The Answered with proof line** counts log entries tagged `answered with proof`: another team's open question settled with data they can rerun (a query, a log link, a number). These are the contributions most likely to be noticed outside the user's team, so the line shows whether they keep coming. Print it every run, zeros included. When two weeks in a row are 0, add one sentence pointing at the impact scan's open questions in other teams' incident and support channels.
 - **The "lots of answering, nothing owned" warning lives only here.** Show it when `warn` is true, in the script's words, and add one sentence on what would fix it (the top proposal, or running an opportunity scan).
 - **Without a map** the map line reads "No promotion map yet: run /flagrare:promotion to build one", and the first-run question goes under Needs you in a scheduled run.
 

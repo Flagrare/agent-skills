@@ -162,6 +162,22 @@ class Balance(unittest.TestCase):
             self.assertEqual((b["contributions"], b["warn"]), (0, False))
 
 
+class ProofAnswers(unittest.TestCase):
+    def test_counts_tagged_entries_this_week_and_last_week_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            write(home, f"{CAREER}/contributions.log.md", log(
+                "- 2026-12-17 | https://example.com/a | settled their question with logs | behavior: answered with proof, unblocking others",
+                "- 2026-12-16 | https://example.com/b | reviewed a PR | behavior: raising the quality bar",
+                "- 2026-12-08 | https://example.com/c | sized the bug with a query | behavior: answered with proof",
+                "- 2026-11-20 | https://example.com/d | old one | behavior: answered with proof"))
+            self.assertEqual(co.proof_answers(str(home), "2026-12-18"), {"this_week": 1, "last_week": 1})
+
+    def test_without_a_log_counts_zero(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(co.proof_answers(d, "2026-12-18"), {"this_week": 0, "last_week": 0})
+
+
 class Readiness(unittest.TestCase):
     def test_given_tagged_log_entries_when_rating_rows_then_counts_them_with_the_rows_own_evidence(self):
         with tempfile.TemporaryDirectory() as d:

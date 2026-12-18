@@ -234,6 +234,8 @@ The user's own projects were already logged in step 1b. When the user approves a
 - <date> | <link> | <one sentence: what the contribution was and what it changed> | behavior: <target behavior exercised> | row: <rubric row id>
 ```
 
+When the contribution answered another team's open question with data they can rerun (a query, a log link, a number), add `answered with proof` to `behavior:` (comma-separated with the target behavior); `/flagrare:career` counts these each week. In the scan itself, rank such open questions (in incident and support channels especially) above in-domain threads when the user can prove the answer from code, logs or data. Field-tested: a scan-surfaced answer like this, outside the user's squad, won them a year-end team award.
+
 Add the `| row: <id>` field only when there is a map and the item moved one of its `open_rows`; otherwise end the line after `behavior:`. With a map, `behavior:` still names the closest configured target behavior (the board counts behaviors when the map has no rubric rows yet), and the row id goes in `row:`, which the board counts once there are rows. The format is in `<plugin root>/lib/career/STATE.md`.
 
 This log is the promotion evidence trail, the lagging indicator made legible. When the user later runs `/flagrare:brag-doc` or builds a promo packet, point them at it; brag-doc should treat it as a first-class source.

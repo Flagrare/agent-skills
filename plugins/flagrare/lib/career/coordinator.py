@@ -23,6 +23,8 @@ from scoring import open_rows, unseen_people
 
 BALANCE_WINDOW_DAYS = 30
 BALANCE_MIN_CONTRIBUTIONS = 3
+PROOF_TAG = "answered with proof"
+PROOF_WINDOW_DAYS = 7
 READINESS_STRONG = 3
 NEEDS_USER = {"target", "people", "manager_questions"}
 ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -126,6 +128,24 @@ def _log_links(home: str) -> list[tuple[str, str]]:
         if m:
             out.append((m.group(1), m.group(2)))
     return out
+
+
+def proof_answers(home: str, today: str) -> dict:
+    """Log entries tagged "answered with proof" (another team's open question, settled with data they can rerun)
+    in the last 7 days and the 7 before, so the digest shows whether they keep coming."""
+    end = date.fromisoformat(today)
+    this_start = (end - timedelta(days=PROOF_WINDOW_DAYS - 1)).isoformat()
+    last_start = (end - timedelta(days=2 * PROOF_WINDOW_DAYS - 1)).isoformat()
+    this_week = last_week = 0
+    for line in career_state.read_contributions(home):
+        m = career_state.LOG_LINE.match(line.strip())
+        if not m or PROOF_TAG not in m.group(4).lower():
+            continue
+        if this_start <= m.group(1) <= today:
+            this_week += 1
+        elif last_start <= m.group(1) < this_start:
+            last_week += 1
+    return {"this_week": this_week, "last_week": last_week}
 
 
 def balance(home: str, today: str) -> dict:
@@ -313,7 +333,7 @@ def board(home: str, today: str) -> dict:
     """What the board adds to data.json: the initiative card (with the candidates still waiting for a decision), the promotion and packet panels, row coverage and the weekly trend."""
     ctx = initiatives.context(home, today)["initiatives"]
     return {"initiatives": {"active": ctx["active"], "proposed": ctx["proposed"], "candidates": ctx["candidates"]},
-            "promotion": map_line(home), "readiness": readiness(home), "balance": balance(home, today),
+            "promotion": map_line(home), "readiness": readiness(home), "balance": balance(home, today), "proof_answers": proof_answers(home, today),
             "packet": packet(home), "trend": trend(home, today),
             "recognition": recognition.summary(home, today), "measure": measure(home, today),
             "own_work": own_work.summary(home), "readiness_target": READINESS_STRONG,
