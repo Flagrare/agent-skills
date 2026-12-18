@@ -142,9 +142,9 @@ Screenshots in `.ui-review/`, before/after video `.ui-review/before-after.mp4` (
 
 ### Step 6: Record the "before", when a demo is part of the output
 
-If the user asked for a demo or a before/after, or the main fixes are interactions that a still image cannot show, record the **before** now, while the code is untouched. Follow `references/demo-video.md`: a short Playwright script replays the interaction with `recordVideo` and a visible cursor, in real time, and ffmpeg converts it to MP4. This is a replay of one scripted path, not a second walk.
+If the user asked for a demo or a before/after, or the main fixes are interactions that a still image cannot show, record the **before** now, while the code is untouched. Invoke `/flagrare:demo-video` with: `called by /flagrare:ui-review, before, interaction: <the path to replay>, out: .ui-review/`. It writes a short Playwright script that replays the interaction with `recordVideo` and a visible cursor, in real time, and ffmpeg converts it to MP4. This is a replay of one scripted path, not a second walk.
 
-Off the web, record with the surface's own recorder (see `references/demo-video.md`, "Not a web page").
+Off the web, it records with the surface's own recorder (its `references/recording.md`, "Not a web page").
 
 Never assemble a GIF from screenshots. A stitched GIF drops the timing, which is exactly what an interaction fix changes, and reads as a slideshow.
 
@@ -162,7 +162,7 @@ Explain each change in a line, naming the principle (the source skills do this a
 
 Re-capture every state that a fix touched, in the same tab, numbered after the walk's shots (`NN-after-<state>.png`). Re-run the squint test on the after shots. Re-check the reduced-motion state. Press every control whose feedback changed. A fix that did not show up on screen is not applied: fix it or mark it so in the report.
 
-If Step 6 recorded a before, record the **after** with the same script, then combine both into one side-by-side MP4 (`references/demo-video.md`). Watch it once end to end before shipping it.
+If Step 6 recorded a before, invoke `/flagrare:demo-video` with `called by /flagrare:ui-review, after, out: .ui-review/`. It records the **after** with the same script, combines both into one side-by-side MP4 and watches it once end to end before returning the path.
 
 ### Step 9: Hand off
 
@@ -212,13 +212,13 @@ End with one short message:
 [Step 5: REPORT.md, one ranked list, lens-tagged]
      |
      v
-[Step 6: before MP4, if a demo is wanted]
+[Step 6: before MP4 via /flagrare:demo-video, if a demo is wanted]
      |
      v
 [Step 7: apply in-scope fixes: content → design → interaction]
      |
      v
-[Step 8: re-capture in the same tab, after MP4]
+[Step 8: re-capture in the same tab, after MP4 via /flagrare:demo-video]
      |
      v
 [Step 9: hand off]
