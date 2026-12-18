@@ -214,6 +214,7 @@ Before each draft, read 2 or 3 of the user's own recent messages in that same th
 1. **Short and direct.** Three sentences at most, no preamble, no "Great discussion!", no wrap-up flourish.
 2. **No LLM tells.** No em-dashes, no "aligns with", no rule-of-three constructions, no self-congratulation.
 3. **First person, explicit.** "I ran into this", never "Ran into this".
+3b. **One point, one line of thought.** Before writing, name the draft's point in a sentence. Keep only the facts that prove it, in order: the answer to what they asked, what you saw, why it matters, the ask. Pick the evidence for that point, not the number you happen to have. After two patch-ups, rewrite from scratch instead of patching again.
 4. **Hedge pushback collaboratively, without interrogating.** State the concern plainly with its evidence and admit possible missing context. A closing question is for genuine uncertainty, when you actually need the author's context to resolve the point, not a mandatory sign-off: ending every draft with "does that match your understanding?" reads as a tic, and a faux-question that is really an assertion ("am I reading this right that this is unused?") reads passive-aggressive, which is worse than asserting. When the evidence is on the table and you are confident, say the thing and stop.
 5. **Contextualize references.** Never a bare ticket number; say what the ticket is with the key in parentheses.
 6. **Cite PRs and commits, not people.** Explaining where a behavior came from means pointing at the PR or SHA, never naming who broke it.

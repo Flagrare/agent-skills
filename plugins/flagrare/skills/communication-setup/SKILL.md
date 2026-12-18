@@ -60,7 +60,8 @@ Run `python3 <skill>/scripts/setup.py status` and answer in one or two lines: wh
     "Sound casual, like a quick, friendly message to a teammate, unless they ask for formal. Contractions, short spoken sentences, full sentences, no report shape.",
     "Start with the point, never a canned opener like \"Makes sense\".",
     "Don't repeat back the reviewer's comment or their example. Say what you did in a line or two.",
-    "Hedge opinions and guesses with \"I think\" or \"it looks like\"."
+    "Hedge opinions and guesses with \"I think\" or \"it looks like\".",
+    "Before writing, name the draft's one point in a sentence. Keep only facts that serve it, in one line of thought: the answer to their question, what you saw, why it matters, then the ask."
   ]
 }
 ```
@@ -89,6 +90,7 @@ Run `python3 <skill>/scripts/setup.py remove`. It deletes its hooks, style and c
 - **Installing without showing the config.** The rules speak for the user, so the user approves them.
 - **Long rules.** A rules list the user would find tiring to read defeats the point. Keep each rule to one plain sentence.
 - **Counting drafts.** Drafts are what the user will send, so their length is the user's call. The hook already skips `>` quotes; keep drafts in them.
+- **Patching a draft until it has no line of thought.** Each correction ("add the example", "the point is their schedule", "say why you're asking") gets bolted on where it fits, and after a few rounds the draft is a stack of facts the reader has to assemble. The rule above (one point first, facts in order) prevents it, and after two patch-ups the draft is rewritten from scratch around that point. Field-tested the hard way: a short product question took six rewrites. It led with facts instead of the question, used the number that was at hand instead of the one that proved the point, and named a single case when the point was a pattern. The user said it sounded weird, with no linearity of thinking.
 - **Leaving draft tone to memory.** Skipping drafts in the length check also means nothing checks their tone. A tone note in memory only shows as a one-line index entry, so the first draft comes out in a report voice and the user has to ask for it to sound casual. Put the tone in `draft_rules`. The worst tell is walking the reader back through what they wrote: a reviewer's own example, retold, reads like a machine. The user called that rule the most important one, for drafts and for replies to the user alike. Field-tested the hard way: five replies to a reviewer came out listing what changed in a formal register. The user had to ask for a casual rewrite, even though a memory file already said PR replies should be casual.
 
 ## Cross-references
