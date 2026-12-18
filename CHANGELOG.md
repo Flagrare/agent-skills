@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.118.0: 2026-12-18
+
+A rule that only ships in the example reaches nobody who already said yes.
+
+### Improved Skills
+
+- **`/flagrare:communication-setup`, default draft rules reach everyone who installed it**: the setup copies its hooks and writes its style once, so a rule added to the skill later never reached users who were already set up. A new `setup.py sync`, run by the plugin at session start, adds each new default draft rule to an installed config once, and refreshes the copied hooks and the output style. A rule the user deletes stays deleted. The first default rule is the one from 1.117.0: name the draft's one point before writing, and keep only the facts that serve it. Field-tested the hard way: the rule shipped in 1.117.0, and it turned out to reach only people running the setup for the first time.
+
 ## 1.117.0: 2026-12-18
 
 A draft says one thing, and every fact walks toward it.
