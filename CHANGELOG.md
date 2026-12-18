@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.117.0: 2026-12-18
+
+A draft says one thing, and every fact walks toward it.
+
+### Improved Skills
+
+- **`/flagrare:communication-setup`, one point before the first word**: the default draft rules now ask for the draft's single point in a sentence before anything is written, then keep only the facts that serve it, in one line of thought: the answer to what they asked, what you saw, why it matters, the ask. A new anti-pattern covers the failure it prevents, a draft patched round after round until it is a stack of facts with no thread. Field-tested the hard way: a short product question took six rewrites, led with facts instead of the question, used the number at hand instead of the one that proved the point, and named one case when the point was a pattern. After two patch-ups, the draft is rewritten from scratch.
+- **`/flagrare:impact-scan`, the same rule for scan drafts**: drafting rule 3b asks for one point, the evidence that proves it, and a rewrite instead of a third patch.
+
 ## 1.116.0: 2026-12-18
 
 Show it moving, and keep it small enough to play inline.
