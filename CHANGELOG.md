@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.116.0: 2026-12-18
+
+Show it moving, and keep it small enough to play inline.
+
+### New Skills
+
+- **`/flagrare:demo-video` records a short demo of a spike, a feature, a fix or a before/after, ready to share**: the only demo recipe lived inside `/flagrare:ui-review`, so a demo for anything else (a spike for the team, a feature for a PR, a fix for a chat thread) started from nothing each time. It came out as a GIF of screenshots, or as a long recording nobody planned. Now one skill pins the story first: who watches, the one thing they should see, three to six beats, 20 to 90 seconds. It picks the driver by surface: a short Playwright script for the web, with a visible cursor, a caption per beat and real-time pauses, or the platform's own recorder for desktop, mobile, games, editors and terminals. The stage uses test data only, with no tokens, internal URLs or personal data on screen and no dev overlays. ffmpeg exports an H.264 MP4 (`yuv420p`, even dimensions, `+faststart`) under about 10 MB, with a fixed order for shrinking it, and optional trims, sped-up waits that say so on screen, and a labelled side-by-side for before/after. Before the hand-off the skill pulls one frame per beat and looks at each, then gives the path, duration, size and a caption to paste, and posts nothing without the user's OK. Field-tested the hard way: a GIF of a short demo came out at 7 MB and an MP4 of the same frames at 1.3 MB, and people preferred the video because they could pause it and scrub back.
+
+### Improved Skills
+
+- **`/flagrare:ui-review`, its before/after through `/flagrare:demo-video`**: the recording recipe moved from `ui-review/references/demo-video.md` to `demo-video/references/recording.md`, so there is one copy of it. Steps 6 and 8 now call the new skill with `called by /flagrare:ui-review`, which keeps the old rules: the same script for both sides, real speed with no cuts, output in `.ui-review/`, and one watch before the side-by-side is handed back. The recipe's side-by-side note was also wrong: `hstack` does not stop at the shorter clip, it runs to the longer one and freezes the shorter one on its last frame. The halves are now labelled by a caption the recording script draws on the page, since many ffmpeg builds lack the `drawtext` filter the old note relied on.
+
 ## 1.115.0: 2026-12-18
 
 Yesterday's open items come first.
