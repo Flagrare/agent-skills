@@ -127,6 +127,25 @@ class CommunicationSetupTest(unittest.TestCase):
         with open(os.path.join(self.claude, "output-styles", "Ana.md")) as f:
             self.assertIn("## Drafts\n", f.read())
 
+    def test_sync_adds_new_default_draft_rules_once_and_respects_a_deletion(self):
+        self.setup("install", self.config_path)
+        self.setup("sync")
+        out = json.loads(self.hook("reply_reminder.py", {"prompt": "hi"}))
+        self.assertIn("one point", out["hookSpecificOutput"]["additionalContext"])
+        config_file = os.path.join(self.claude, "communication-setup.json")
+        with open(config_file) as f:
+            config = json.load(f)
+        config["draft_rules"] = []
+        with open(config_file, "w") as f:
+            json.dump(config, f)
+        self.setup("sync")
+        with open(config_file) as f:
+            self.assertEqual(json.load(f)["draft_rules"], [])
+
+    def test_sync_does_nothing_without_an_install(self):
+        self.setup("sync")
+        self.assertFalse(os.path.exists(os.path.join(self.claude, "communication-setup.json")))
+
 
 if __name__ == "__main__":
     unittest.main()

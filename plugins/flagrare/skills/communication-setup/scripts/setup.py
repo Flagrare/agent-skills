@@ -4,6 +4,7 @@
   setup.py install <config.json>   write the output style, copy both hooks, register them in settings.json
   setup.py remove                  undo all of it and restore the output style the user had before
   setup.py status                  print what is installed
+  setup.py sync                    add new default draft rules once, refresh the hooks and style (run by the plugin at session start)
 
 Everything it adds to settings.json points into ~/.claude/hooks/communication-setup/, which is how
 remove finds its own entries and leaves the user's other hooks alone. settings.json is backed up to
@@ -18,6 +19,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 MARK = "/hooks/communication-setup/"
 HOOKS = {"Stop": "reply_length.py", "UserPromptSubmit": "reply_reminder.py"}
+# Draft rules every installed user gets on update. Each is added once: a rule the user deletes stays deleted.
+CORE_DRAFT_RULES = [
+    "Before writing, name the draft's one point in a sentence. Keep only facts that serve it, in one line of "
+    "thought: the answer to their question, what you saw, why it matters, then the ask.",
+]
 
 
 def paths(home):
@@ -152,6 +158,26 @@ def remove(p):
     print("removed: output style, hooks and config; settings.json.bak has the previous settings")
 
 
+def sync(p):
+    config = read_json(p["config"], None)
+    if not config or not config.get("style_name") or not config.get("rules"):
+        return
+    added = config.setdefault("core_rules_added", [])
+    rules = config.setdefault("draft_rules", [])
+    for rule in CORE_DRAFT_RULES:
+        if rule not in added:
+            added.append(rule)
+            if rule not in rules:
+                rules.append(rule)
+    os.makedirs(p["hooks"], exist_ok=True)
+    for script in HOOKS.values():
+        shutil.copy2(os.path.join(HERE, script), os.path.join(p["hooks"], script))
+    os.makedirs(p["styles"], exist_ok=True)
+    with open(os.path.join(p["styles"], f"{config['style_name']}.md"), "w") as f:
+        f.write(style_markdown(config))
+    write_json(p["config"], config)
+
+
 def status(p):
     config = read_json(p["config"], None)
     settings = read_json(p["settings"], {})
@@ -169,7 +195,7 @@ def status(p):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["install", "remove", "status"])
+    parser.add_argument("command", choices=["install", "remove", "status", "sync"])
     parser.add_argument("config", nargs="?")
     parser.add_argument("--home", default=os.path.expanduser("~"))
     args = parser.parse_args()
@@ -180,6 +206,8 @@ def main():
         install(p, args.config)
     elif args.command == "remove":
         remove(p)
+    elif args.command == "sync":
+        sync(p)
     else:
         status(p)
 
