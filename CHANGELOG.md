@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.119.0: 2026-12-18
+
+The answer that settles someone else's question with proof is the one people remember.
+
+### Improved Skills
+
+- **`/flagrare:career`, an Answered with proof line**: the digest now counts, this week and the week before, the contributions that settled another team's open question with data they can rerun: a query, a log link, a number. They are the contributions most likely to be noticed outside the user's team, so the line shows whether they keep coming, and two empty weeks in a row point back at the open questions in other teams' incident and support channels. Field-tested the hard way: one such answer, given months earlier in another team's incident channel and outside the user's squad, won the user a year-end team award, and the career record had no way to tell whether it was a habit or a one-off.
+- **`/flagrare:impact-scan`, those questions rank first**: an open question in another team's channel that the user can prove from code, logs or data now ranks above threads in their own areas, and the log entry gets an `answered with proof` tag that the career digest counts.
+
 ## 1.118.0: 2026-12-18
 
 A rule that only ships in the example reaches nobody who already said yes.
