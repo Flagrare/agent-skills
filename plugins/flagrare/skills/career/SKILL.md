@@ -21,6 +21,7 @@ Helper scripts live at `<plugin root>/lib/career/`, where the plugin root is two
 - `coordinator.py balance --home "$HOME" --today <date>`: contributions in the last 30 days, the active initiative, and the `warn` flag with its `message`.
 - `coordinator.py map --home "$HOME" --today <date>`: the map line (target level, open rubric rows, people who haven't seen the work, the manager-conversation dates, the packet deadline), or `has_map: false`.
 - `coordinator.py readiness --home "$HOME" --today <date>`: evidence per rubric row (`strong` 3 or more, `thin` 1 or 2, `empty`).
+- `coordinator.py pending --home "$HOME" --today <date>`: board items still open from earlier runs (`todo` and `waiting`), todos first and oldest first, each with its link, source `kind`, `age_days`, whether it has a draft, and `nudge` for a reply waited on 3 days or more.
 
 ## Interactive or scheduled
 
@@ -34,6 +35,21 @@ Decide this first, and say it in the digest header.
 ### 1. Load state
 
 First anchor the clock the way `/flagrare:impact-scan` step 0 describes: run `date '+%Y-%m-%d %a %H:%M %Z'`, keep it as **now**, use its date as `--today` for every script, put it in the digest header, and pass it in the arguments of every skill this run calls (`now: <value>`), so all of them judge dates the same way. Then run `python3 <plugin root>/lib/career/career_state.py plan --home "$HOME"` and apply each `write` action with the Write tool, reading the target first if it exists. **Never delete anything.** Then run `coordinator.py record` and handle it as [Where the record starts](#where-the-record-starts) says, then `coordinator.py due`. In an interactive run, also run `backup.py status` and offer what is missing (see [Backup and Resumancer](#backup-and-resumancer)).
+
+### 1b. Carry over what's still open
+
+Every run starts from what earlier runs left open, before any new scan. Yesterday's draft that was never sent, or the PR someone was going to be warned about, is easy to lose under today's list.
+
+1. Run `coordinator.py pending` and check **every** item at its source, whatever its kind: a PR's state, a chat thread's newest replies, a doc comment's resolution, a ticket's status. Chat items need the chat tool, like the sweeps; checking only the PRs is not enough.
+2. Decide each item:
+   - **Window closed:** the PR merged or closed, someone else answered the question, the decision was made, the meeting happened. Set a `todo` to `dropped` with a `note` saying what closed it ("a teammate answered on Dec 17"). Never send a draft into a closed window.
+   - **Still open:** keep it. Re-read a draft against the newest replies; if the thread moved, mark it `check_first` with what changed instead of keeping a stale draft.
+   - **A reply arrived** on a `waiting` item: `done`, or back to `todo` when the reply asks something of the user.
+3. Save `data.json` and pass the ids that are still open to the impact scan (`carried: <ids>`), so it doesn't surface the same threads as new.
+
+A scheduled run does the same, read-only at the source. When a source can't be reached, leave the item as it is and say so in the caveat line.
+
+Anything a run shows the user as a draft or a check-first goes on the board as a `todo` in the same turn, even when it came up in conversation and not in a scan. Otherwise tomorrow's run can't carry it.
 
 ### 2. Run what is due, in order
 
@@ -56,6 +72,9 @@ Run `coordinator.py board` (the active initiative with its proposal, the proposa
 
 **The project you own:** <title>: <its next step, from proposal.first_step or the latest evidence> (or "none yet", plus the top proposed project when there is one)
 
+**Still open from earlier:** <up to 5 carried items, oldest first: the action in plain words, how many days old, and "draft ready" or "check first"; then "and N more on the board">
+**Window closed:** <each item step 1b closed this run, with what closed it in a few words>
+
 | # | What's going on | What you'd do | Why it matters | Next step |
 |---|---|---|---|---|
 <up to 5 rows from the impact scan, same rules as its table>
@@ -71,7 +90,8 @@ A candidate the user is already building (`building` set by the impact scan) is 
 
 Rules:
 
-- **Cap it.** Initiative line, at most 5 table rows, one map line, one Measure line, the Needs you list, the warning. Item blocks with drafts follow the table only for rows that have a draft, in the impact-scan item format. Opportunity proposals appear as one line each under Needs you or the initiative line, with a pointer to the full proposals ("run /flagrare:opportunity-scan to see them in full").
+- **Carried items come first.** The two carried lines sit above the table, so an old draft is never buried under new finds. Omit a line when it has nothing. An item that is in both (carried and seen again today) appears once, in the table, marked "from <date>".
+- **Cap it.** Initiative line, the two carried lines, at most 5 table rows, one map line, one Measure line, the Needs you list, the warning. Item blocks with drafts follow the table only for rows that have a draft, in the impact-scan item format. Opportunity proposals appear as one line each under Needs you or the initiative line, with a pointer to the full proposals ("run /flagrare:opportunity-scan to see them in full").
 - **The table follows impact-scan's rules:** plain product language, no ticket keys or row ids in cells, verb-first actions, a next step in every row.
 - **The Measure line** comes from `measure` in the board data. Print it when this run checked something, or when `count` is above 0 and `reminders` is not false, and omit any empty group (no "check due:" when nothing is due). The `checked:` group comes from the measure-impact step's results, since a recorded check no longer counts in `measure`. When `measure.error` is set, put "measurements file unreadable" in the caveat line instead; when `measure.problems` is not empty, add "<N> saved measurements could not be read" there. Interactive: the closing question may offer to measure one of the wins with `/flagrare:measure-impact`; scheduled: only list them. Due checks are not offered: the run already ran them.
 - **The map line marks inferred dates as inferred**, and when the map has no people, rubric or calendar yet, it says which part is missing instead of guessing.

@@ -347,3 +347,53 @@ class Record(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             self.config(d, {"start": "2026-12-03"})
             self.assertIsNone(co.record(d, "2026-12-03")["needs"])
+
+
+class PendingTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        board = self.home / "board"
+        write(self.home, ".claude/skills/flagrare/config.json", {"skills": {"career": {"board": {"dir": str(board)}}}})
+        write(self.home, f"{CAREER}/scan-state.json", {"last_run": "2026-12-17T10:00:00Z", "seen": [
+            {"id": "old-thread", "source": "chat", "surfaced_at": "2026-12-10", "status": "surfaced"}]})
+        write(self.home, "board/data.json", {"scan": {"date": "2026-12-17"}, "items": [
+            {"id": "old-thread", "status": "todo", "action": "Answer the question", "link": "https://x.slack.com/archives/C1/p1", "draft": "Hey!"},
+            {"id": "pr-risk", "status": "todo", "action": "Flag the risk", "link": "https://github.com/o/r/pull/1", "since": "2026-12-16"},
+            {"id": "asked", "status": "waiting", "action": "Wait for a reply", "link": "https://x.slack.com/archives/C1/p2", "since": "2026-12-12"},
+            {"id": "no-date", "status": "todo", "action": "Something", "link": ""},
+            {"id": "finished", "status": "done", "action": "Done already", "link": "https://github.com/o/r/pull/2"},
+        ]})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_lists_only_open_items_todos_first_and_oldest_first(self):
+        ids = [i["id"] for i in co.pending(str(self.home), "2026-12-18")["items"]]
+        self.assertEqual(ids, ["old-thread", "pr-risk", "no-date", "asked"])
+
+    def test_age_comes_from_since_or_the_day_it_was_first_surfaced(self):
+        items = {i["id"]: i for i in co.pending(str(self.home), "2026-12-18")["items"]}
+        self.assertEqual(items["old-thread"]["age_days"], 8)
+        self.assertEqual(items["pr-risk"]["age_days"], 2)
+        self.assertIsNone(items["no-date"]["age_days"])
+
+    def test_marks_the_source_kind_and_what_can_be_checked(self):
+        items = {i["id"]: i for i in co.pending(str(self.home), "2026-12-18")["items"]}
+        self.assertEqual(items["old-thread"]["kind"], "chat")
+        self.assertEqual(items["pr-risk"]["kind"], "code_review")
+        self.assertFalse(items["no-date"]["checkable"])
+        self.assertTrue(items["old-thread"]["has_draft"])
+
+    def test_a_reply_waited_on_for_three_days_needs_a_nudge(self):
+        items = {i["id"]: i for i in co.pending(str(self.home), "2026-12-18")["items"]}
+        self.assertTrue(items["asked"]["nudge"])
+
+    def test_no_board_configured_returns_nothing(self):
+        write(self.home, ".claude/skills/flagrare/config.json", {"skills": {}})
+        self.assertEqual(co.pending(str(self.home), "2026-12-18"), {"board": None, "items": []})
+
+    def test_cli_prints_pending(self):
+        out = subprocess.run([sys.executable, str(Path(co.__file__)), "pending", "--home", str(self.home), "--today", "2026-12-18"],
+                             capture_output=True, text=True, check=True).stdout
+        self.assertEqual(len(json.loads(out)["items"]), 4)

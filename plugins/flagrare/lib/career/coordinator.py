@@ -255,6 +255,60 @@ def record(home: str, today: str) -> dict:
     return {"needs": None, "start": start, "first_evidence": first}
 
 
+PENDING_STATUSES = ("todo", "waiting")
+NUDGE_AFTER_DAYS = 3
+
+
+def _link_kind(link: str) -> str:
+    if not link:
+        return "none"
+    if "github.com" in link:
+        return "code_review"
+    if "slack.com" in link or "teams.microsoft.com" in link or "discord.com" in link:
+        return "chat"
+    if "atlassian.net/browse" in link or "linear.app" in link:
+        return "ticket"
+    if "notion" in link or "atlassian.net/wiki" in link or "docs.google.com" in link:
+        return "doc"
+    if "granola" in link:
+        return "meeting"
+    return "other"
+
+
+def pending(home: str, today: str) -> dict:
+    """Board items still open from earlier runs, todos first and oldest first, each with the kind of source to check."""
+    cfg = _load(career_state.paths(home)["config"])
+    bdir = career_state.board_dir(cfg if isinstance(cfg, dict) else {})
+    if not bdir:
+        return {"board": None, "items": []}
+    data = _load(str(Path(bdir).expanduser() / "data.json"))
+    if not isinstance(data, dict):
+        return {"board": bdir, "items": []}
+    seen = _load(career_state.paths(home)["scan_state"])
+    surfaced: dict[str, str] = {}
+    if isinstance(seen, dict):
+        for s in seen.get("seen", []):
+            if isinstance(s, dict) and s.get("id") and ISO_DAY.match(str(s.get("surfaced_at", ""))[:10]):
+                surfaced.setdefault(s["id"], str(s["surfaced_at"])[:10])
+    day = date.fromisoformat(today)
+    out = []
+    for it in data.get("items", []):
+        if not isinstance(it, dict) or it.get("status") not in PENDING_STATUSES:
+            continue
+        since = it.get("since") or surfaced.get(it.get("id"))
+        since = str(since)[:10] if since else None
+        age = (day - date.fromisoformat(since)).days if since and ISO_DAY.match(since) else None
+        kind = _link_kind(it.get("link") or "")
+        out.append({"id": it.get("id"), "status": it["status"], "action": it.get("action"),
+                    "link": it.get("link"), "kind": kind, "since": since, "age_days": age,
+                    "has_draft": bool(it.get("draft")), "urgency": it.get("urgency"),
+                    "deadline": it.get("deadline"), "waiting_on": it.get("waiting_on"),
+                    "checkable": kind != "none",
+                    "nudge": it["status"] == "waiting" and age is not None and age >= NUDGE_AFTER_DAYS})
+    out.sort(key=lambda x: (x["status"] != "todo", -(x["age_days"] or 0)))
+    return {"board": bdir, "items": out}
+
+
 def board(home: str, today: str) -> dict:
     """What the board adds to data.json: the initiative card (with the candidates still waiting for a decision), the promotion and packet panels, row coverage and the weekly trend."""
     ctx = initiatives.context(home, today)["initiatives"]
@@ -268,7 +322,7 @@ def board(home: str, today: str) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Read-only inputs for /flagrare:career.")
-    parser.add_argument("command", choices=["due", "balance", "readiness", "map", "board", "trend", "assessment", "record"])
+    parser.add_argument("command", choices=["due", "balance", "readiness", "map", "board", "trend", "assessment", "record", "pending"])
     parser.add_argument("--home", default=str(Path.home()))
     parser.add_argument("--today", required=True)
     args = parser.parse_args()
@@ -285,6 +339,7 @@ def main() -> None:
         "trend": lambda: trend(args.home, args.today),
         "assessment": lambda: assessment_summary(args.home, args.today),
         "record": lambda: record(args.home, args.today),
+        "pending": lambda: pending(args.home, args.today),
     }[args.command]()
     print(json.dumps(result, indent=2, ensure_ascii=False))
 
