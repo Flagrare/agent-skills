@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.115.0: 2026-12-18
+
+Yesterday's open items come first.
+
+### Improved Skills
+
+- **`/flagrare:career`, carry over what is still open**: each daily run found new threads, but nothing made it look back at what the last run had left open. A reply drafted on Tuesday sat unsent on Thursday, and nobody checked whether its thread had been answered, its PR merged or its meeting held. The board did hold those items, but the only check before sweeping looked at pull requests, so a stale draft on a chat thread looked as fresh as the day it was written. A new step 1b runs before any scan. It lists every open board item with `coordinator.py pending` (todos first, oldest first, with each item's age and source kind), checks each one at its source, chat threads included, and closes the ones whose window passed with a note saying what closed it. The digest gets two lines above the table: "Still open from earlier", with each item's age and whether its draft is ready, and "Window closed", with what closed each one. Anything shown to the user as a draft or a check-first now goes on the board in the same turn, so a reply that came up in conversation instead of a scan is carried too. Field-tested the hard way: the user noticed that every run started from zero and nothing tracked what was pending from the day before.
+- **`/flagrare:impact-scan`, the same carry-over when run alone**: its board check now uses the same pending list and checks chat threads, not only PRs. When the career run already did it, the scan skips the check and treats the carried items as known, not new.
+
 ## 1.114.0: 2026-12-16
 
 A title is the whole ticket for anyone scanning the board.
