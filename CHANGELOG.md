@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.120.0: 2026-12-20
+
+A title only means something next to the ladder it came from.
+
+### Improved Skills
+
+- **`/flagrare:promotion`, a ladder comparison**: the first run now looks for the company's own job level vs job title table and its guide to the titles people may use outside the company, then places the company's levels next to big tech and any other companies the user names, on five shared bands from Entry to Principal. Levels are placed by what each one is expected to do, quoted from the ladder, never by title, and the user's current and target levels are marked. Each placement keeps its source and status, so a level placed from forum posts or level order alone shows as approximate. Maps made before this version get the comparison on their next refresh, with no questions asked. Field-tested the hard way: a user found that their company titles a role "Software Engineer III" while its own company-wide ladder calls that level "Senior", and the external-title guide still allows only the numbered title. Nobody outside could read the title, and the user had no way to say fairly where they stood.
+- **Career Board, Ladder comparison panel**: the Promotion tab shows the comparison as a table of bands by company, with the company's levels last, the current level filled and the target outlined, dashed boxes for approximate placements, the title allowed outside, and numbered source links.
+
 ## 1.119.0: 2026-12-18
 
 The answer that settles someone else's question with proof is the one people remember.
