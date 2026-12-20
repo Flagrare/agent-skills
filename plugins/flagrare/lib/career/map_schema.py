@@ -10,7 +10,7 @@ import assessment
 
 SECTIONS = ["target", "process", "calendar", "rubric", "org", "people", "precedent", "packet_readiness", "manager_questions"]
 # Checked like the others when present, never reported missing: older maps predate them.
-OPTIONAL_SECTIONS = ["priorities"]
+OPTIONAL_SECTIONS = ["priorities", "ladder"]
 STATUSES = {"verified", "unverified", "inferred"}
 
 

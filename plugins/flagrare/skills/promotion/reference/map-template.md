@@ -9,6 +9,10 @@ Last full check: <date>. Sources and statuses for every fact are in `promotion-m
 - **Expected time at your current level:** <band + link>
 - **What the "why" means for the plan:** <one or two sentences>
 
+## 1b. Your level next to other companies
+
+The company's level and title table (or "none found"), the title allowed outside, and a table of bands (rows) by company (columns), with the company's own levels last and the user's current and target levels marked. One sentence on where the current level sits. Mark approximate placements.
+
 ## 2. How promotion works here
 <Process steps, who initiates, who decides, who sits in calibration (inferred, with the source sentence), the packet template, and how product decisions get made (the decision document and who usually drives it). Each line has its link.>
 

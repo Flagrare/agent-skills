@@ -27,6 +27,9 @@ PROOF_TAG = "answered with proof"
 PROOF_WINDOW_DAYS = 7
 READINESS_STRONG = 3
 NEEDS_USER = {"target", "people", "manager_questions"}
+# Sections added after maps already existed: the next refresh researches them, and none needs the user.
+BACKFILL = ["ladder"]
+BANDS = ["Principal", "Staff", "Senior", "Mid-level", "Entry"]
 ISO_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 LOG_ENTRY = re.compile(r"- (\d{4}-\d{2}-\d{2}) \|.*?(?:\| row: (\S+))?$")
 
@@ -65,13 +68,16 @@ def due(home: str, today: str) -> list[dict]:
         flagged = {f.get("section") for f in flags if isinstance(f, dict)}
         missing = missing_sections(m)
         stale = stale_sections(m, date.fromisoformat(today))
-        sections = [s for s in dict.fromkeys(missing + stale + sorted(s for s in flagged if s))]
+        backfill = [s for s in BACKFILL if s not in m]
+        sections = [s for s in dict.fromkeys(missing + stale + backfill + sorted(s for s in flagged if s))]
         if sections:
             why = []
             if missing:
                 why.append("not researched yet: " + ", ".join(missing))
             if stale:
                 why.append("older than 90 days: " + ", ".join(stale))
+            if backfill:
+                why.append("new in this version: " + ", ".join(backfill))
             if flagged - set(missing) - set(stale) - {None}:
                 why.append("flagged by a scan: " + ", ".join(sorted(flagged - set(missing) - set(stale) - {None})))
             steps.append({"skill": "promotion", "mode": "resume" if missing else "refresh", "sections": sections,
@@ -210,6 +216,35 @@ def packet(home: str) -> list[dict]:
             for p in (m.get("packet_readiness") or []) if isinstance(p, dict)]
 
 
+def _placement(fact: object) -> dict | None:
+    """One ladder placement as the board shows it: its value, plus its status and source."""
+    if not isinstance(fact, dict) or not isinstance(fact.get("value"), dict):
+        return None
+    v = fact["value"]
+    if v.get("band") not in BANDS:
+        return None
+    return {**v, "status": fact.get("status"), "source": fact.get("source")}
+
+
+def ladder(m: dict) -> dict | None:
+    """The ladder comparison: the company's levels and other companies' levels placed on shared bands."""
+    lad = m.get("ladder")
+    if not isinstance(lad, dict):
+        return None
+    framework = lad.get("framework") if isinstance(lad.get("framework"), dict) else {}
+    titles = lad.get("external_title") if isinstance(lad.get("external_title"), dict) else {}
+    return {
+        "company": lad.get("company") or "",
+        "bands": BANDS,
+        "own": [p for p in map(_placement, lad.get("own") or []) if p],
+        "others": [p for p in map(_placement, lad.get("others") or []) if p],
+        "framework": {"value": initiatives._value(framework), "status": framework.get("status"), "source": framework.get("source"),
+                      "alternatives": len(framework.get("alternatives") or [])} if framework else None,
+        "external_title": {"value": initiatives._value(titles), "status": titles.get("status"), "source": titles.get("source")} if titles else None,
+        "reading": lad.get("reading") or "",
+    }
+
+
 def map_line(home: str) -> dict:
     """The one map line of the digest, and the board's promotion panel."""
     m = _map(home)
@@ -226,6 +261,7 @@ def map_line(home: str) -> dict:
         "unseen_people": unseen_people(m),
         "talk_to_manager": {k: talk.get(k) for k in ("comfortable_by", "absolute_by", "state", "status") if talk.get(k)},
         "packet_deadline": {"value": initiatives._value(deadline), "status": deadline.get("status")} if isinstance(deadline, dict) else None,
+        "ladder": ladder(m),
     }
 
 

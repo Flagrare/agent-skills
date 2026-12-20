@@ -43,6 +43,13 @@ class Priorities(unittest.TestCase):
         m = {"priorities": [], "sections": {"priorities": {"checked_at": "2026-01-01"}}}
         self.assertIn("priorities", ms.stale_sections(m, date(2026, 10, 1)))
 
+    def test_given_a_ladder_placement_missing_its_status_when_validating_then_reports_it(self):
+        m = {"ladder": {"own": [{"value": {"level": "L3", "band": "Senior"}, "source": "https://x", "checked_at": "2026-09-30"}]}}
+        self.assertEqual(ms.validate(m), ["ladder.own[0]: missing status"])
+
+    def test_given_no_ladder_when_listing_missing_sections_then_it_is_not_required(self):
+        self.assertNotIn("ladder", ms.missing_sections({}))
+
     def test_given_no_priorities_when_listing_missing_sections_then_it_is_not_required(self):
         self.assertNotIn("priorities", ms.missing_sections({}))
 

@@ -27,6 +27,7 @@ Clarity comes first, and the user still learns the terms their company uses. The
 | Promotion map | map | The sourced document `/flagrare:promotion` keeps: target, process, calendar, the behaviors, people, the written case. |
 | People who haven't seen your work yet | unseen people | People in the decision who have no first-hand context on the user's work. |
 | Your lever | user_lever, lever | What in the user's own work moves a metric (the systems they own, the screens they build). A metric with no lever in their seat belongs to another team. |
+| Ladder comparison | ladder, bands | The company's levels next to other companies' levels, matched by what each level is expected to do, not by title. |
 | Company priorities | priorities | The themes and metrics leadership watches, each with its owner team. |
 | Recognition | bonuses | Thanks peers gave the user in the company's recognition tool. Proof someone saw the work, and a source of peer-feedback picks. |
 | Ranking score, "15 of 18" | score, rank, weights | How a proposed project ranks: 0 to 2 on eight questions, with moving a company metric counting double. Zero on that one makes it a fix, not a project. |

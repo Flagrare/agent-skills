@@ -286,6 +286,25 @@ details.row.plain .detail { padding-left: var(--s-5); }
 .chip.short { background: var(--week-soft); color: var(--ink); }
 .date-left.soon { color: var(--week); font-weight: 700; }
 .date-left.late { color: var(--now); font-weight: 700; }
+.ladder { padding: var(--s-5) var(--s-6) var(--s-6); }
+.ladder-scroll { overflow-x: auto; margin-top: var(--s-4); }
+.ladder table { border-collapse: separate; border-spacing: 6px; width: 100%; min-width: 520px; table-layout: fixed; font-size: var(--t-sm); }
+.ladder th { text-align: left; font-weight: 700; color: var(--ink-2); padding: 0 4px; }
+.ladder th.you-col { color: var(--accent); }
+.ladder td { vertical-align: top; }
+.ladder th:first-child { width: 84px; }
+.ladder td.band { font-weight: 700; color: var(--ink); padding-right: var(--s-2); white-space: nowrap; }
+.lvl { display: block; padding: 6px 8px; border-radius: var(--r-ctl); background: var(--surface-2); margin-bottom: 4px; }
+.lvl b { display: block; }
+.lvl small { color: var(--muted); }
+.lvl.approx { background: transparent; border: 1px dashed var(--line); }
+.lvl.mine { background: var(--accent-soft); }
+.lvl.current { background: var(--accent); color: var(--accent-ink); }
+.lvl.current small { color: var(--accent-ink); }
+.lvl.target { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ladder-note { margin-top: var(--s-3); font-size: var(--t-sm); color: var(--ink-2); max-width: 70ch; }
+.ladder-src { margin-top: var(--s-2); font-size: 13px; color: var(--muted); }
+.ladder-src a { color: inherit; }
 .callout { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-4) var(--s-5); border-radius: var(--r-box); background: var(--week-soft); color: var(--ink); margin-bottom: var(--s-4); font-size: 15px; }
 .callout .dot { color: var(--week); margin-top: 7px; }
 .callout b { color: var(--ink); }
@@ -514,6 +533,7 @@ dialog.keys dd { margin: 0; color: var(--ink-2); }
     <div class="promo">
       <div class="promo-main">
         <div id="stand"></div>
+        <section class="box ladder" id="ladder-sec" aria-labelledby="h-ladder" hidden></section>
         <section id="own" aria-labelledby="h-own"></section>
       </div>
       <div class="promo-side">
@@ -629,13 +649,14 @@ dialog.keys dd { margin: 0; color: var(--ink-2); }
     waiting: "Things where you did your part and someone else has to answer. Each one stays here until they do.",
     met: "A Senior behavior counts as met when your work already shows it the way your ladder describes it, with proof. It's Claude's reading of your proof, for you and your manager to check, not a rating anyone gave you.",
     bar: "The company's rule for promotions, quoted in your promotion map: you already meet every next-level behavior for some months before the promotion takes effect. A behavior met later than that date doesn't count toward this cycle yet.",
+    ladder: "Your company's levels next to other companies' levels, matched by what each level is expected to do, not by its title. It's Claude's reading of the ladders, for you and your manager to check.",
     exceeding: "Behaviors where your work already goes beyond what your current level asks. Managers often want a few of these before they back a promotion case.",
     recognition: "Thanks peers gave you in the company's recognition tool (Bonusly, for example). Each one is proof someone saw your work, and the people who give them are good picks for peer feedback in your written case.",
   };
   const GLOSS = [["Senior behaviors", "behaviors"], ["Proof", "proof"], ["Your written case", "case"], ["Promotion committee", "committee"],
     ["The project you own", "project"], ["Proposed projects", "proposed"], ["Ranking score", "score"], ["The bet", "bet"], ["Measure", "measure"], ["Check first", "check"],
     ["Draft ready", "draft"], ["Estimate", "estimate"], ["Waiting on others", "waiting"], ["Recognition", "recognition"],
-    ["Met", "met"], ["The bar", "bar"], ["Exceeding at your level", "exceeding"]];
+    ["Met", "met"], ["The bar", "bar"], ["Exceeding at your level", "exceeding"], ["Ladder comparison", "ladder"]];
   const term = (text, key) => `<a class="term" href="#g-${key}" data-term="${key}" title="${esc(DEF[key])}">${esc(text)}</a>`;
 
   const CAREER = DATA.career || {};
@@ -943,6 +964,30 @@ dialog.keys dd { margin: 0; color: var(--ink-2); }
       ${cells.length && allEst ? `<p class="dates-note">${cells.length === 1 ? "This date is an" : "These dates are an"} ${term("estimate", "estimate")} from the usual promotion calendar. Confirm them with your manager.</p>` : ""}
       ${exceed}${notYet}
     </section>`;
+    const LAD = PROMO.ladder;
+    if (LAD && (LAD.own || []).length) {
+      const firm = LAD.company || "Your company";
+      const cos = [...new Set((LAD.others || []).map(p => p.company).filter(Boolean))];
+      const span = p => { const b = LAD.bands, i = b.indexOf(p.band), j = b.indexOf(p.to_band || p.band); return b.slice(Math.min(i, j), Math.max(i, j) + 1); };
+      const lvl = (p, own) => {
+        const cls = ["lvl", own ? "mine" : "", p.status && p.status !== "verified" ? "approx" : "", own && p.you ? p.you : ""].filter(Boolean).join(" ");
+        const note = [p.title, p.you === "current" ? "you, now" : p.you === "target" ? "going for" : "", p.status && p.status !== "verified" ? "approx." : ""].filter(Boolean).join(", ");
+        return `<span class="${cls}"><b>${esc(p.level)}</b>${note ? `<small>${esc(note)}</small>` : ""}</span>`;
+      };
+      const cell = (list, band, own) => `<td>${list.filter(p => span(p).includes(band)).map(p => lvl(p, own)).join("")}</td>`;
+      const rows = LAD.bands.map(b => `<tr><td class="band">${esc(b)}</td>${cos.map(c => cell(LAD.others.filter(p => p.company === c), b, false)).join("")}${cell(LAD.own, b, true)}</tr>`).join("");
+      const srcs = [...new Map([...(LAD.others || []), ...(LAD.own || []), LAD.framework || {}, LAD.external_title || {}]
+        .map(p => [safeUrl(p.source), p.source]).filter(([u]) => u)).keys()];
+      const fw = LAD.framework && LAD.framework.value;
+      const title = LAD.external_title && LAD.external_title.value;
+      $("ladder-sec").innerHTML = `<div class="sec"><h2 id="h-ladder">${term("Ladder comparison", "ladder")}</h2></div>
+        ${LAD.reading ? `<p class="stand-line">${inline(LAD.reading)}</p>` : ""}
+        <div class="ladder-scroll"><table><thead><tr><th></th>${cos.map(c => `<th>${esc(c)}</th>`).join("")}<th class="you-col">${esc(firm)}</th></tr></thead><tbody>${rows}</tbody></table></div>
+        ${title ? `<p class="ladder-note">Title to use outside the company: ${esc(Array.isArray(title) ? title.join(" or ") : title)}.</p>` : ""}
+        ${!fw ? `<p class="ladder-note">No job level and job title table found at your company yet. It's one of the questions for your manager.</p>` : LAD.framework.alternatives ? `<p class="ladder-note">Two level tables at your company disagree. The promotion map shows both.</p>` : ""}
+        <p class="ladder-src">Placed by what each level is expected to do, not by title. Dashed boxes are approximate.${srcs.length ? " Sources: " + srcs.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">${i + 1}</a>`).join(", ") + "." : ""}</p>`;
+      $("ladder-sec").hidden = false;
+    }
     const unseen = PROMO.unseen_people || [];
     if (unseen.length) {
       const initials = n => String(n).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase();

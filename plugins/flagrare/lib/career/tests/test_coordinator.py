@@ -12,7 +12,7 @@ import coordinator as co  # noqa: E402
 CAREER = ".claude/skills/flagrare/career"
 FACT = {"source": "https://example.com", "checked_at": "2026-09-30", "status": "verified"}
 FRESH = {"checked_at": "2026-09-30", "sources": []}
-SECTIONS = ["target", "process", "calendar", "rubric", "org", "people", "precedent", "packet_readiness", "manager_questions"]
+SECTIONS = ["target", "process", "calendar", "rubric", "org", "people", "precedent", "packet_readiness", "manager_questions", "ladder"]
 
 
 def full_map(**over) -> dict:
@@ -50,6 +50,40 @@ def check(due: str, done_at: str | None = None) -> dict:
 def measured(item_id: str, title: str, checks: list[dict]) -> dict:
     return {"id": item_id, "work": {"title": title, "link": f"https://example.com/{item_id}", "kind": "ticket"},
             "stage": "after", "created_at": "2026-08-01", "launch_date": "2026-09-01", "checks": checks}
+
+
+LADDER = {"company": "Acme",
+          "framework": {**FACT, "value": [{"level": "Senior", "title": "Software Engineer III"}]},
+          "own": [{**FACT, "status": "inferred", "value": {"level": "Software Engineer III", "band": "Mid-level", "to_band": "Senior", "you": "current"}},
+                  {**FACT, "value": {"level": "Lead", "band": "Galaxy"}}],
+          "others": [{**FACT, "value": {"company": "Google", "level": "L5", "band": "Senior"}}],
+          "reading": "Upper mid-level to entry senior."}
+
+
+class Ladder(unittest.TestCase):
+    def test_given_a_map_from_before_the_ladder_when_planning_then_a_refresh_adds_it_without_asking(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = full_map()
+            del m["ladder"]
+            write(Path(d), f"{CAREER}/promotion-map.json", m)
+            [promo] = [s for s in co.due(d, "2026-10-01") if s["skill"] == "promotion"]
+            self.assertEqual((promo["mode"], promo["sections"], promo["needs_user"]), ("refresh", ["ladder"], False))
+
+    def test_given_a_ladder_in_the_map_when_reading_the_map_line_then_the_board_gets_placements_on_known_bands_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            write(Path(d), f"{CAREER}/promotion-map.json", full_map(ladder=LADDER))
+            lad = co.map_line(d)["ladder"]
+            self.assertEqual([p["level"] for p in lad["own"]], ["Software Engineer III"])
+            self.assertEqual((lad["own"][0]["to_band"], lad["own"][0]["status"]), ("Senior", "inferred"))
+            self.assertEqual(lad["others"][0]["company"], "Google")
+            self.assertEqual(lad["framework"]["value"], [{"level": "Senior", "title": "Software Engineer III"}])
+
+    def test_given_no_ladder_when_reading_the_map_line_then_it_is_empty(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = full_map()
+            del m["ladder"]
+            write(Path(d), f"{CAREER}/promotion-map.json", m)
+            self.assertIsNone(co.map_line(d)["ladder"])
 
 
 class Due(unittest.TestCase):

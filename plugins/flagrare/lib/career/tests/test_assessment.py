@@ -14,7 +14,7 @@ import map_schema  # noqa: E402
 CAREER = ".claude/skills/flagrare/career"
 FACT = {"source": "https://example.com", "checked_at": "2026-09-30", "status": "verified"}
 FRESH = {"checked_at": "2026-11-01", "sources": []}
-SECTIONS = ["target", "process", "calendar", "rubric", "org", "people", "precedent", "packet_readiness", "manager_questions"]
+SECTIONS = ["target", "process", "calendar", "rubric", "org", "people", "precedent", "packet_readiness", "manager_questions", "ladder"]
 
 
 def row(rid: str, label: str, assessment: dict | None = None, status: str = "partial", next_step: str = "") -> dict:
