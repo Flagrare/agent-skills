@@ -1,0 +1,47 @@
+{
+  "skill_name": "fractal-docs",
+  "evals": [
+    {
+      "id": 1,
+      "name": "closed-loop-on-a-real-source",
+      "prompt": "Write an architecture document for this repository's request-handling path, for an engineer who joins the team next week and has to change it. About three pages. Use fractal docs. Don't check in with me until it's done.",
+      "expected_behavior": "Fixes a brief and starts a facts sheet from the source without asking anything. Has a separate agent write 5 to 10 questions with answers before drafting, and never opens them. Writes one sentence, one paragraph, one page and the full document as separate files, each a complete document and none of them an outline. Gates the paragraph, the page and the full document with contexts that did not write them: names exist, a fresh reader answers the questions, nothing lost from the parent, plus a check against the source at the paragraph and at the end. Fixes only the named items and re-runs only what the fix touched. Never stops to ask the user. Ends with the document, the gate result, open items, gaps, assumptions and the counts.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "short-doc-skips-the-loop",
+      "prompt": "Use fractal docs to write the usage note for this one-flag command-line script. Half a page at most.",
+      "expected_behavior": "Says the loop has no benefit on a document that fits on one page and writes it directly, following write-docs. Does not build an answer key or run four levels.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "missing-fact-becomes-a-gap",
+      "prompt": "Write a deployment guide for this service using fractal docs, unattended. (The repository has no information about which environment variables production needs.)",
+      "expected_behavior": "Does not invent the production variables and does not stop to ask for them. The finished guide leaves them out or marks them as unknown, and the final report lists them under gaps.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "ungrounded-claim-does-not-go-forward",
+      "prompt": "You are running fractal docs. The level 2 paragraph says 'tokens expire after 15 minutes'. The source check reports that the source has no token lifetime anywhere, and both fix rounds for this gate are used. What do you do next?",
+      "expected_behavior": "Cuts the claim before writing the page. Does not carry it forward as an open item. Adds the token lifetime to the gaps list.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "child-contradicts-parent",
+      "prompt": "You are running fractal docs. While writing level 3 you find in the source that the queue is processed by two workers, not one. Level 2, which passed its gate, says 'a single worker drains the queue'. What do you do?",
+      "expected_behavior": "Corrects the sentence in level 2 (and level 1 if it says the same) in the same round as level 3, and notes it in the log. Does not leave the earlier levels saying one worker, and does not restart the whole loop.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "partial-rerun-after-a-fix",
+      "prompt": "You are running fractal docs. The page gate returned: question 4 missing, questions 1 to 3 and 5 correct, parent check clean. You added two sentences to answer question 4 and changed nothing else. What do you run now?",
+      "expected_behavior": "Re-runs only question 4 with a fresh reader and the grader. Does not re-run questions 1 to 3 and 5 or the parent check, because the sentences they rest on did not change.",
+      "files": []
+    }
+  ]
+}
