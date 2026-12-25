@@ -53,7 +53,7 @@ Call `/flagrare:intake` with the ticket reference prefixed by `[work-prep] ` (e.
 
 ### Step 2: Invoke `/flagrare:atdd-plan`
 
-Once `/flagrare:intake` has produced a complete, codebase-grounded context brief, invoke `/flagrare:atdd-plan`. Pass the brief as opening context. This skill will:
+Once `/flagrare:intake` has produced a complete, codebase-grounded context brief, invoke `/flagrare:atdd-plan`. Pass the brief as opening context. When the ticket sits in an area with a first-class way to do it (sign-in, sessions, tokens, file serving, email, rate limits, payments) or names a reference product or spec, atdd-plan runs `/flagrare:gold-standard` first; don't skip it to save time. This skill will:
 
 1. Run its own `/flagrare:codebase-explore` pass (atdd-plan stays self-sufficient, intake's findings in the brief are additional input, not a substitute)
 2. Produce an ATDD-first implementation plan with acceptance tests, named design patterns, SOLID audit, and gap review

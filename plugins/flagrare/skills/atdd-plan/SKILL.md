@@ -83,6 +83,8 @@ Invoke `/flagrare:codebase-explore`. Pass it the user's description (or the brie
 
 Wait for it to complete. Do not start writing the plan until you have its output.
 
+When the change sits in an area with a first-class way to do it (sign-in, sessions, tokens, file serving, email, rate limits, backups, accessibility, payments) or the user named a reference product or spec, run `/flagrare:gold-standard` before planning, unless it already ran for this work: its sources settle choices the plan would otherwise invent or ask about, and its findings become steps.
+
 ### Step 2.5: Check every write
 
 List each place the change writes data: a table, a file, an event, a cache, a column a trigger watches. For each one, answer two questions before planning:

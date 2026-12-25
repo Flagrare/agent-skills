@@ -72,7 +72,7 @@ Sort every open choice in the draft into two piles:
 - **Costly to reverse**: it shapes the data model, the public interface, the boundary or the architecture, or a wrong call means rework across the codebase. These go to the user.
 - **Cheap to change later**: everything else. Write each as a default with a one-line reason, in the document, and don't ask.
 
-Put the costly ones to the user in **one `AskUserQuestion` call, at most 4 questions**, each with the option you recommend first and labeled "(Recommended)", so accepting it is one click. Include any Step 0 input you couldn't settle. Ask a second round only when an answer opens a new costly decision. Never ask about a fact (Step 1) or a cheap choice.
+Put the costly ones to the user in **one `AskUserQuestion` call, at most 4 questions**, each with the option you recommend first and labeled "(Recommended)", so accepting it is one click. Include any Step 0 input you couldn't settle. Ask a second round only when an answer opens a new costly decision. Never ask about a fact (Step 1) or a cheap choice. A technical choice a spec or the library in use already settles is neither: it is a cited default, found by running `/flagrare:gold-standard` before this round when the work sits in such an area or the user named a reference product.
 
 For the single biggest decision, when the options are not obvious, you may design it three ways first: three subagents, each with a different constraint (smallest interface, most flexible, simplest for the most common case), then recommend one or a hybrid with the reason. When other products have already met the problem, run `/flagrare:benchmark` first, so the options come from the field rather than from memory.
 
