@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.121.0: 2026-12-25
+
+Most technical questions already have an answer; look it up before asking or inventing one.
+
+### New Skills
+
+- **`/flagrare:gold-standard`, the right way before the design**: for areas that already have one (sign-in, sessions, tokens, file serving, email delivery, rate limits, backups, accessibility, payments plumbing), it lists every choice the change has to make and reads what settles each one: the spec, the docs of the libraries in use at their pinned version, and how two or three leading platforms do it. You are asked only the business decisions. It then checks the code you have today against those sources, so an existing gap is found before the change makes it bigger. Name a product as the reference and its own docs are read first. Field-tested the hard way: a session kept asking technical questions the specs already answered, then proposed cutting a feature the reference product has. Reading the sources kept the feature, and turned up a second hole nobody had asked about.
+
+### Improved Skills
+
+- **`/flagrare:atdd-plan`, `/flagrare:one-for-all` and `/flagrare:work-prep`, standards first**: all three now run `/flagrare:gold-standard` before planning when the work sits in one of those areas, or when you name a reference product or spec. Fewer questions reach you, and the ones that do are yours to answer.
+
 ## 1.120.0: 2026-12-20
 
 A title only means something next to the ladder it came from.
