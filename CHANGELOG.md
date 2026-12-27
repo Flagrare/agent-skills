@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.122.0: 2026-12-27
+
+A benchmark tells you how it works, not what it offers.
+
+### Improved Skills
+
+- **`/flagrare:benchmark`, the how instead of the feature list**: name products or repositories and it traces each one from input to result, with file and line, real limits and what happens on failure, then sets them side by side with your own code. It watches tools run where that is safe, so a closed product can still be answered. It checks each candidate's licence first and won't open leaked or copied proprietary code. When a project's docs and its code disagree, the code decides. Field-tested the hard way: a comparison of two coding agents came back as a list of what they offer, and the user answered: "when I say benchmark I am asking you not what they are doing, but how".
+
 ## 1.121.0: 2026-12-25
 
 Most technical questions already have an answer; look it up before asking or inventing one.
